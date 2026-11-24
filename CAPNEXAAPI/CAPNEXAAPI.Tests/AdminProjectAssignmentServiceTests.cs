@@ -197,7 +197,8 @@ public sealed class AdminProjectAssignmentServiceTests
         Assert.Equal(project.Id.ToString(), log.EntityId);
         Assert.Equal(admin.Id, log.UserId);
         Assert.Equal("10.4.5.6", log.IpAddress);
-        Assert.False(string.IsNullOrWhiteSpace(log.Description));
+        Assert.Equal("Supervisor assigned to project.", log.Description);
+        Assert.InRange(log.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
     }
 
     [Fact]
@@ -272,6 +273,8 @@ public sealed class AdminProjectAssignmentServiceTests
         Assert.Equal(project.Id.ToString(), log.EntityId);
         Assert.Equal(admin.Id, log.UserId);
         Assert.Equal("10.8.8.8", log.IpAddress);
+        Assert.Equal("Project assigned to a different supervisor.", log.Description);
+        Assert.InRange(log.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
     }
 
     [Fact]
@@ -290,6 +293,7 @@ public sealed class AdminProjectAssignmentServiceTests
 
         Assert.Equal(AdminProjectAssignmentError.NotFound, result.Error);
         Assert.Equal("project_not_found", result.ErrorCode);
+        Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
     }
 
     [Fact]
@@ -349,6 +353,7 @@ public sealed class AdminProjectAssignmentServiceTests
 
         Assert.Equal(AdminProjectAssignmentError.NotFound, result.Error);
         Assert.Equal("supervisor_not_found", result.ErrorCode);
+        Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
     }
 
     [Fact]
@@ -458,6 +463,37 @@ public sealed class AdminProjectAssignmentServiceTests
         Assert.Equal("invalid_supervisor_payload", nullBody.ErrorCode);
         Assert.Equal("invalid_supervisor_payload", missing.ErrorCode);
         Assert.Equal("invalid_supervisor_payload", zero.ErrorCode);
+
+        var stored = await fixture.Db.Projects.AsNoTracking()
+            .SingleAsync(item => item.Id == project.Id);
+        Assert.Null(stored.SupervisorId);
+        Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
+    }
+
+    [Fact]
+    public async Task AssignSupervisor_FailedAuditSave_DoesNotPersistAssignmentOrAudit()
+    {
+        await using var fixture = await AdminSupervisorAssignmentFixture.CreateAsync();
+        var admin = await fixture.CreateAdminAsync();
+        var supervisor = await fixture.CreateSupervisorAsync(
+            "atomic-assign-supervisor@example.com", "Ava", "Assign", 2);
+        var leader = await fixture.CreateStudentAsync(
+            "atomic-assign-leader@example.com", "Lina", "Leader", "S44");
+        var team = await fixture.CreateTeamAsync("Atomic Assign Team", "ATA0001", leader);
+        var project = await fixture.CreateProjectAsync(
+            team, "Atomic Assign", ProjectStatuses.Approved,
+            DateTime.UtcNow.AddDays(-2), DateTime.UtcNow.AddDays(-1));
+
+        await fixture.Db.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER FailAuditInsert BEFORE INSERT ON \"AuditLogs\" " +
+            "WHEN NEW.\"Action\" = 'SupervisorAssigned' " +
+            "BEGIN SELECT RAISE(ABORT, 'audit insert failed'); END;");
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => fixture.AssignmentService.AssignSupervisorAsync(
+            admin.Id,
+            project.Id,
+            new AssignSupervisorDto { SupervisorId = supervisor.Id },
+            null));
 
         var stored = await fixture.Db.Projects.AsNoTracking()
             .SingleAsync(item => item.Id == project.Id);

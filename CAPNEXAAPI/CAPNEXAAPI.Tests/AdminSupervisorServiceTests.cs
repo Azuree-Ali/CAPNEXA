@@ -301,7 +301,8 @@ public sealed class AdminSupervisorServiceTests
         Assert.Equal(supervisor.Id.ToString(), log.EntityId);
         Assert.Equal(admin.Id, log.UserId);
         Assert.Equal("10.1.2.3", log.IpAddress);
-        Assert.False(string.IsNullOrWhiteSpace(log.Description));
+        Assert.Equal("Supervisor maximum project capacity updated.", log.Description);
+        Assert.InRange(log.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
     }
 
     [Fact]
@@ -433,6 +434,7 @@ public sealed class AdminSupervisorServiceTests
 
         Assert.Equal(AdminSupervisorError.NotFound, result.Error);
         Assert.Equal("supervisor_not_found", result.ErrorCode);
+        Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
     }
 
     [Fact]
@@ -455,5 +457,38 @@ public sealed class AdminSupervisorServiceTests
         var stored = await fixture.Db.SupervisorProfiles.AsNoTracking()
             .SingleAsync(item => item.Id == supervisor.Id);
         Assert.Equal(0, stored.MaxProjects);
+
+        var log = Assert.Single(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
+        Assert.Equal("SupervisorCapacityUpdated", log.Action);
+        Assert.Equal("SupervisorProfile", log.EntityName);
+        Assert.Equal(supervisor.Id.ToString(), log.EntityId);
+        Assert.Equal(admin.Id, log.UserId);
+        Assert.Null(log.IpAddress);
+        Assert.Equal("Supervisor maximum project capacity updated.", log.Description);
+    }
+
+    [Fact]
+    public async Task UpdateMaxProjects_FailedAuditSave_DoesNotPersistCapacityOrAudit()
+    {
+        await using var fixture = await AdminSupervisorAssignmentFixture.CreateAsync();
+        var admin = await fixture.CreateAdminAsync();
+        var supervisor = await fixture.CreateSupervisorAsync(
+            "atomic-capacity@example.com", "Ava", "Atomic", 5);
+
+        await fixture.Db.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER FailAuditInsert BEFORE INSERT ON \"AuditLogs\" " +
+            "WHEN NEW.\"Action\" = 'SupervisorCapacityUpdated' " +
+            "BEGIN SELECT RAISE(ABORT, 'audit insert failed'); END;");
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => fixture.SupervisorService.UpdateMaxProjectsAsync(
+            admin.Id,
+            supervisor.Id,
+            new UpdateSupervisorCapacityDto { MaxProjects = 3 },
+            null));
+
+        var stored = await fixture.Db.SupervisorProfiles.AsNoTracking()
+            .SingleAsync(item => item.Id == supervisor.Id);
+        Assert.Equal(5, stored.MaxProjects);
+        Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
     }
 }

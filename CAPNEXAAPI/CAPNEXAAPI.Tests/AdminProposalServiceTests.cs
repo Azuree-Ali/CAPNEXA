@@ -196,6 +196,16 @@ public sealed class AdminProposalServiceTests
         Assert.Equal(ProjectStatuses.Approved, result.Value!.Review!.Decision);
         Assert.Equal("Looks good", result.Value.Review.Reason);
         Assert.Equal("Ada Admin", result.Value.Review.ReviewedByName);
+
+        var log = Assert.Single(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
+        Assert.Equal("ProposalApproved", log.Action);
+        Assert.Equal("Project", log.EntityName);
+        Assert.Equal(project.Id.ToString(), log.EntityId);
+        Assert.Equal(admin.Id, log.UserId);
+        Assert.Equal("127.0.0.1", log.IpAddress);
+        Assert.Equal("Project proposal approved.", log.Description);
+        Assert.DoesNotContain("Looks good", log.Description);
+        Assert.InRange(log.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
     }
 
     [Fact]
@@ -260,6 +270,7 @@ public sealed class AdminProposalServiceTests
         Assert.Equal(ProjectStatuses.Rejected, stored.Status);
         Assert.Equal("Missing requirements", stored.ReviewReason);
         Assert.Equal("Missing requirements", stored.RejectionReason);
+        Assert.Single(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
     }
 
     [Fact]
@@ -307,6 +318,7 @@ public sealed class AdminProposalServiceTests
 
         Assert.Equal(AdminProposalError.InvalidRequest, result.Error);
         Assert.Equal("invalid_decision", result.ErrorCode);
+        Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
     }
 
     [Fact]
@@ -336,7 +348,9 @@ public sealed class AdminProposalServiceTests
         Assert.Equal(project.Id.ToString(), log.EntityId);
         Assert.Equal(admin.Id, log.UserId);
         Assert.Equal("10.0.0.5", log.IpAddress);
+        Assert.Equal("Project proposal rejected.", log.Description);
         Assert.DoesNotContain("sensitive rejection reason", log.Description);
+        Assert.InRange(log.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
     }
 
     [Fact]
@@ -362,6 +376,35 @@ public sealed class AdminProposalServiceTests
         Assert.NotEqual(otherAdmin.Id, result.Value.Review.ReviewedByUserId);
         var log = Assert.Single(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
         Assert.Equal(actingAdmin.Id, log.UserId);
+    }
+
+    [Fact]
+    public async Task ReviewProposal_FailedAuditSave_DoesNotPersistDecisionOrAudit()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var admin = await fixture.CreateAdminAsync();
+        var leader = await fixture.CreateStudentAsync(
+            "atomic-proposal-leader@example.com", "Anna", "Atomic", "S17");
+        var team = await fixture.CreateTeamAsync("Atomic Proposal Team", "ATM0001", leader);
+        var project = await fixture.CreateProposalAsync(
+            team, "Atomic Proposal", ProjectStatuses.PendingReview, DateTime.UtcNow.AddDays(-1));
+
+        await fixture.Db.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER FailAuditInsert BEFORE INSERT ON \"AuditLogs\" " +
+            "WHEN NEW.\"Action\" = 'ProposalApproved' " +
+            "BEGIN SELECT RAISE(ABORT, 'audit insert failed'); END;");
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => fixture.Service.ReviewProposalAsync(
+            admin.Id,
+            project.Id,
+            new ReviewProjectProposalDto { Decision = ProjectStatuses.Approved },
+            "127.0.0.2"));
+
+        var stored = await fixture.Db.Projects.AsNoTracking()
+            .SingleAsync(item => item.Id == project.Id);
+        Assert.Equal(ProjectStatuses.PendingReview, stored.Status);
+        Assert.Null(stored.ReviewedByUserId);
+        Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
     }
 
     private sealed class Fixture : IAsyncDisposable
