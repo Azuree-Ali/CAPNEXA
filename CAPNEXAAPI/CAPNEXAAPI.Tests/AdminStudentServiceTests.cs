@@ -542,7 +542,8 @@ public sealed class AdminStudentServiceTests
                 provider.GetRequiredService<ILogger<StudentProfileService>>());
             Teams = new TeamService(
                 teams, teamMembers, studentProfiles, db, new Repository<AuditLog>(db));
-            Proposals = new ProjectProposalService(projects, studentProfiles, teamMembers);
+            Proposals = new ProjectProposalService(
+                projects, studentProfiles, teamMembers, db, new Repository<AuditLog>(db));
         }
 
         public static async Task<Fixture> CreateAsync()

@@ -1,3 +1,4 @@
+using CAPNEXAAPI.DataAccess;
 using CAPNEXAAPI.DTOs.Request;
 using CAPNEXAAPI.DTOs.Response;
 using CAPNEXAAPI.Models;
@@ -10,15 +11,21 @@ public sealed class ProjectProposalService : IProjectProposalService
     private readonly IRepository<Project> _projects;
     private readonly IRepository<StudentProfile> _students;
     private readonly IRepository<TeamMember> _members;
+    private readonly ApplicationDbContext _db;
+    private readonly IRepository<AuditLog> _auditLogs;
 
     public ProjectProposalService(
         IRepository<Project> projects,
         IRepository<StudentProfile> students,
-        IRepository<TeamMember> members)
+        IRepository<TeamMember> members,
+        ApplicationDbContext db,
+        IRepository<AuditLog> auditLogs)
     {
         _projects = projects;
         _students = students;
         _members = members;
+        _db = db;
+        _auditLogs = auditLogs;
     }
 
     public async Task<ProjectProposalResult<IReadOnlyList<ProjectProposalDto>>> GetMineAsync(string userId)
@@ -35,7 +42,10 @@ public sealed class ProjectProposalService : IProjectProposalService
         return new(result);
     }
 
-    public async Task<ProjectProposalResult<ProjectProposalDto>> CreateAsync(string userId, CreateProjectProposalDto request)
+    public async Task<ProjectProposalResult<ProjectProposalDto>> CreateAsync(
+        string userId,
+        CreateProjectProposalDto request,
+        string? ipAddress)
     {
         var access = await GetTeamAccessAsync(userId);
         if (access.Error != ProjectProposalError.None)
@@ -55,13 +65,31 @@ public sealed class ProjectProposalService : IProjectProposalService
             Status = ProjectStatuses.Draft
         };
 
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+
         await _projects.CreateAsync(project);
         await _projects.CommitAsync();
+
+        await _auditLogs.CreateAsync(new AuditLog
+        {
+            UserId = userId,
+            IpAddress = ipAddress,
+            Action = "ProjectProposalCreated",
+            EntityName = "Project",
+            EntityId = project.Id.ToString(),
+            Description = "Project proposal draft created."
+        });
+        await _auditLogs.CommitAsync();
+        await transaction.CommitAsync();
 
         return new(ToDto(project));
     }
 
-    public async Task<ProjectProposalResult<ProjectProposalDto>> UpdateAsync(string userId, int projectId, CreateProjectProposalDto request)
+    public async Task<ProjectProposalResult<ProjectProposalDto>> UpdateAsync(
+        string userId,
+        int projectId,
+        CreateProjectProposalDto request,
+        string? ipAddress)
     {
         var access = await GetTeamAccessAsync(userId);
         if (access.Error != ProjectProposalError.None)
@@ -73,15 +101,32 @@ public sealed class ProjectProposalService : IProjectProposalService
         if (project.Status != ProjectStatuses.Draft)
             return new(null, ProjectProposalError.ProposalNotEditable);
 
-        project.Title = request.Title.Trim();
-        project.Description = request.Description.Trim();
+        var title = request.Title.Trim();
+        var description = request.Description.Trim();
+        if (title == project.Title && description == project.Description)
+            return new(ToDto(project));
+
+        project.Title = title;
+        project.Description = description;
         _projects.Update(project);
+        await _auditLogs.CreateAsync(new AuditLog
+        {
+            UserId = userId,
+            IpAddress = ipAddress,
+            Action = "ProjectProposalUpdated",
+            EntityName = "Project",
+            EntityId = project.Id.ToString(),
+            Description = "Project proposal draft updated."
+        });
         await _projects.CommitAsync();
 
         return new(ToDto(project));
     }
 
-    public async Task<ProjectProposalResult<ProjectProposalDto>> SubmitAsync(string userId, int projectId)
+    public async Task<ProjectProposalResult<ProjectProposalDto>> SubmitAsync(
+        string userId,
+        int projectId,
+        string? ipAddress)
     {
         var access = await GetTeamAccessAsync(userId, requireLeader: true);
         if (access.Error != ProjectProposalError.None)
@@ -98,6 +143,15 @@ public sealed class ProjectProposalService : IProjectProposalService
         project.Status = ProjectStatuses.PendingReview;
         project.SubmittedAt = DateTime.UtcNow;
         _projects.Update(project);
+        await _auditLogs.CreateAsync(new AuditLog
+        {
+            UserId = userId,
+            IpAddress = ipAddress,
+            Action = "ProjectProposalSubmitted",
+            EntityName = "Project",
+            EntityId = project.Id.ToString(),
+            Description = "Project proposal submitted for review."
+        });
         await _projects.CommitAsync();
 
         return new(ToDto(project));
