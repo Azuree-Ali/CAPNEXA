@@ -161,7 +161,8 @@ public sealed class ProjectProposalServiceTests
             leader,
             new CreateProjectProposalDto { Title = "Draft Title", Description = "Draft description text." },
             ClientIp);
-        var project = await fixture.Db.Projects.SingleAsync(item => item.Id == created.Value!.ProjectId);
+        var projectId = created.Value!.ProjectId;
+        var project = await fixture.Db.Projects.SingleAsync(item => item.Id == projectId);
         project.Status = ProjectStatuses.PendingReview;
         await fixture.Db.SaveChangesAsync();
 
@@ -172,7 +173,7 @@ public sealed class ProjectProposalServiceTests
             ClientIp);
         var notEditable = await fixture.Service.UpdateAsync(
             leader,
-            created.Value.ProjectId,
+            projectId,
             new CreateProjectProposalDto { Title = "Changed", Description = "Changed proposal description." },
             ClientIp);
 
@@ -220,6 +221,7 @@ public sealed class ProjectProposalServiceTests
             leader,
             new CreateProjectProposalDto { Title = "Draft", Description = "Draft description text." },
             ClientIp);
+        var projectId = created.Value!.ProjectId;
         var leaderProfileId = await fixture.Db.StudentProfiles.AsNoTracking()
             .Where(profile => profile.UserId == leader)
             .Select(profile => profile.Id)
@@ -229,14 +231,14 @@ public sealed class ProjectProposalServiceTests
             .Select(member => member.TeamId)
             .SingleAsync();
         var member = await fixture.AddTeamMemberAsync("member@example.test", teamId);
-        var notReady = await fixture.Db.Projects.SingleAsync(project => project.Id == created.Value!.ProjectId);
+        var notReady = await fixture.Db.Projects.SingleAsync(project => project.Id == projectId);
         notReady.Title = string.Empty;
         notReady.Description = string.Empty;
         await fixture.Db.SaveChangesAsync();
 
-        var notLeader = await fixture.Service.SubmitAsync(member, created.Value.ProjectId, ClientIp);
+        var notLeader = await fixture.Service.SubmitAsync(member, projectId, ClientIp);
         var missing = await fixture.Service.SubmitAsync(leader, 999999, ClientIp);
-        var notEditable = await fixture.Service.SubmitAsync(leader, created.Value.ProjectId, ClientIp);
+        var notEditable = await fixture.Service.SubmitAsync(leader, projectId, ClientIp);
 
         Assert.Equal(ProjectProposalError.NotTeamLeader, notLeader.Error);
         Assert.Equal(ProjectProposalError.ProposalNotFound, missing.Error);
