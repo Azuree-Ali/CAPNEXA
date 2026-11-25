@@ -1,3 +1,4 @@
+using CAPNEXAAPI.DataAccess;
 using CAPNEXAAPI.DTOs.Response;
 using CAPNEXAAPI.Models;
 using CAPNEXAAPI.Repositories;
@@ -27,18 +28,24 @@ public sealed class TeamService : ITeamService
     private readonly IRepository<Team> _teams;
     private readonly IRepository<TeamMember> _members;
     private readonly IRepository<StudentProfile> _students;
+    private readonly ApplicationDbContext _db;
+    private readonly IRepository<AuditLog> _auditLogs;
 
     public TeamService(
         IRepository<Team> teams,
         IRepository<TeamMember> members,
-        IRepository<StudentProfile> students)
+        IRepository<StudentProfile> students,
+        ApplicationDbContext db,
+        IRepository<AuditLog> auditLogs)
     {
         _teams = teams;
         _members = members;
         _students = students;
+        _db = db;
+        _auditLogs = auditLogs;
     }
 
-    public async Task<TeamResult<TeamDto>> CreateAsync(string userId, string name)
+    public async Task<TeamResult<TeamDto>> CreateAsync(string userId, string name, string? ipAddress)
     {
         var student = await GetEligibleStudentAsync(userId);
         if (student is null)
@@ -58,6 +65,8 @@ public sealed class TeamService : ITeamService
             MaxMembers = MaximumMembers
         };
 
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+
         await _teams.CreateAsync(team);
         await _teams.CommitAsync();
         await _members.CreateAsync(new TeamMember
@@ -66,7 +75,17 @@ public sealed class TeamService : ITeamService
             StudentId = student.Id,
             IsLeader = true
         });
-        await _members.CommitAsync();
+        await _auditLogs.CreateAsync(new AuditLog
+        {
+            UserId = userId,
+            IpAddress = ipAddress,
+            Action = "TeamCreated",
+            EntityName = "Team",
+            EntityId = team.Id.ToString(),
+            Description = "Team created."
+        });
+        await _auditLogs.CommitAsync();
+        await transaction.CommitAsync();
 
         return new(await GetTeamDtoAsync(team.Id));
     }
@@ -86,7 +105,7 @@ public sealed class TeamService : ITeamService
             : await GetTeamResultAsync(membership.TeamId);
     }
 
-    public async Task<TeamResult<TeamDto>> JoinAsync(string userId, string teamCode)
+    public async Task<TeamResult<TeamDto>> JoinAsync(string userId, string teamCode, string? ipAddress)
     {
         var student = await GetEligibleStudentAsync(userId);
         if (student is null)
@@ -106,12 +125,21 @@ public sealed class TeamService : ITeamService
             return new(null, TeamError.TeamFull);
 
         await _members.CreateAsync(new TeamMember { TeamId = team.Id, StudentId = student.Id });
+        await _auditLogs.CreateAsync(new AuditLog
+        {
+            UserId = userId,
+            IpAddress = ipAddress,
+            Action = "TeamJoined",
+            EntityName = "Team",
+            EntityId = team.Id.ToString(),
+            Description = "Team joined."
+        });
         await _members.CommitAsync();
 
         return await GetTeamResultAsync(team.Id);
     }
 
-    public async Task<TeamResult<bool>> LeaveAsync(string userId)
+    public async Task<TeamResult<bool>> LeaveAsync(string userId, string? ipAddress)
     {
         var student = await GetEligibleStudentAsync(userId);
         if (student is null)
@@ -126,7 +154,17 @@ public sealed class TeamService : ITeamService
         if (membership.IsLeader)
             return new(false, TeamError.NotTeamLeader);
 
+        var teamId = membership.TeamId;
         _members.Delete(membership);
+        await _auditLogs.CreateAsync(new AuditLog
+        {
+            UserId = userId,
+            IpAddress = ipAddress,
+            Action = "TeamLeft",
+            EntityName = "Team",
+            EntityId = teamId.ToString(),
+            Description = "Team left."
+        });
         await _members.CommitAsync();
         return new(true);
     }

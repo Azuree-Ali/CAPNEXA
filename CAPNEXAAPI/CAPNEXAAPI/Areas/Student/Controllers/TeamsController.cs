@@ -23,7 +23,10 @@ public sealed class TeamsController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateTeamDto request)
     {
-        var result = await _teams.CreateAsync(GetUserId(), request.Name);
+        var result = await _teams.CreateAsync(
+            GetUserId(),
+            request.Name,
+            HttpContext?.Connection?.RemoteIpAddress?.ToString());
         return result.Succeeded ? Ok(result.Value) : ToError(result.Error);
     }
 
@@ -37,14 +40,19 @@ public sealed class TeamsController : ControllerBase
     [HttpPost("join")]
     public async Task<IActionResult> Join([FromBody] JoinTeamDto request)
     {
-        var result = await _teams.JoinAsync(GetUserId(), request.TeamCode);
+        var result = await _teams.JoinAsync(
+            GetUserId(),
+            request.TeamCode,
+            HttpContext?.Connection?.RemoteIpAddress?.ToString());
         return result.Succeeded ? Ok(result.Value) : ToError(result.Error);
     }
 
     [HttpPost("leave")]
     public async Task<IActionResult> Leave()
     {
-        var result = await _teams.LeaveAsync(GetUserId());
+        var result = await _teams.LeaveAsync(
+            GetUserId(),
+            HttpContext?.Connection?.RemoteIpAddress?.ToString());
         return result.Succeeded ? NoContent() : ToError(result.Error);
     }
 

@@ -540,7 +540,8 @@ public sealed class AdminStudentServiceTests
                 Users, studentProfiles, teams, teamMembers, projects, emailSender,
                 realRefreshTokens, configuration, db, new Repository<AuditLog>(db),
                 provider.GetRequiredService<ILogger<StudentProfileService>>());
-            Teams = new TeamService(teams, teamMembers, studentProfiles);
+            Teams = new TeamService(
+                teams, teamMembers, studentProfiles, db, new Repository<AuditLog>(db));
             Proposals = new ProjectProposalService(projects, studentProfiles, teamMembers);
         }
 
