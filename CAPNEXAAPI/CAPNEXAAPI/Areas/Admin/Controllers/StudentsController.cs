@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using CAPNEXAAPI.DTOs.Request;
 using CAPNEXAAPI.Services;
 using CAPNEXAAPI.Utils;
@@ -57,9 +58,18 @@ public sealed class StudentsController : ControllerBase
         string userId,
         [FromBody] UpdateStudentStatusDto? request)
     {
-        var result = await _adminStudents.UpdateStatusAsync(userId, request?.IsActive);
+        var result = await _adminStudents.UpdateStatusAsync(
+            GetUserId(),
+            userId,
+            request?.IsActive,
+            HttpContext?.Connection?.RemoteIpAddress?.ToString());
         return ToResponse(result);
     }
+
+    private string GetUserId()
+        => User?.FindFirstValue(ClaimTypes.NameIdentifier)
+           ?? User?.FindFirstValue("sub")
+           ?? string.Empty;
 
     private IActionResult ToResponse<T>(AdminStudentResult<T> result)
     {

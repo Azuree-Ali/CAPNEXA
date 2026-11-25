@@ -19,6 +19,9 @@ namespace CAPNEXAAPI.Tests;
 
 public sealed class AdminStudentServiceTests
 {
+    private const string AdminActorId = "admin-actor";
+    private const string ClientIp = "10.0.0.7";
+
     [Fact]
     public async Task List_ReturnsOnlyStudentAccounts_AndExposesOnlyDocumentedFields()
     {
@@ -202,12 +205,13 @@ public sealed class AdminStudentServiceTests
     public async Task Status_DeactivateRevokesOnlyThatStudentsTokens_AndActivateDoesNotRestoreThem()
     {
         await using var fixture = await Fixture.CreateAsync();
+        var admin = await fixture.CreateUserAsync("status-actor@example.com", CD.ADMIN_ROLE);
         var target = await fixture.CreateStudentAsync("target@example.com");
         var other = await fixture.CreateStudentAsync("other@example.com");
         await fixture.RefreshTokens.IssueAsync(target.Id);
         await fixture.RefreshTokens.IssueAsync(other.Id);
 
-        var deactivated = await fixture.Service.UpdateStatusAsync(target.Id, false);
+        var deactivated = await fixture.Service.UpdateStatusAsync(admin.Id, target.Id, false, ClientIp);
         var targetToken = await fixture.Db.RefreshTokens.AsNoTracking()
             .SingleAsync(token => token.UserId == target.Id);
         var otherToken = await fixture.Db.RefreshTokens.AsNoTracking()
@@ -220,7 +224,7 @@ public sealed class AdminStudentServiceTests
         Assert.Null(otherToken.RevokedAtUtc);
 
         var deactivatedAt = targetToken.RevokedAtUtc;
-        var repeated = await fixture.Service.UpdateStatusAsync(target.Id, false);
+        var repeated = await fixture.Service.UpdateStatusAsync(admin.Id, target.Id, false, ClientIp);
         var repeatedToken = await fixture.Db.RefreshTokens.AsNoTracking()
             .SingleAsync(token => token.UserId == target.Id);
 
@@ -228,7 +232,7 @@ public sealed class AdminStudentServiceTests
         Assert.Single(fixture.RefreshTokens.RevokedUserIds);
         Assert.Equal(deactivatedAt, repeatedToken.RevokedAtUtc);
 
-        var activated = await fixture.Service.UpdateStatusAsync(target.Id, true);
+        var activated = await fixture.Service.UpdateStatusAsync(admin.Id, target.Id, true, ClientIp);
         var reloaded = await fixture.Users.FindByIdAsync(target.Id);
         var activatedToken = await fixture.Db.RefreshTokens.AsNoTracking()
             .SingleAsync(token => token.UserId == target.Id);
@@ -247,7 +251,7 @@ public sealed class AdminStudentServiceTests
         var student = await fixture.CreateStudentAsync("active@example.com");
         await fixture.RefreshTokens.IssueAsync(student.Id);
 
-        var result = await fixture.Service.UpdateStatusAsync(student.Id, true);
+        var result = await fixture.Service.UpdateStatusAsync(AdminActorId, student.Id, true, ClientIp);
         var token = await fixture.Db.RefreshTokens.AsNoTracking()
             .SingleAsync(item => item.UserId == student.Id);
 
@@ -255,6 +259,7 @@ public sealed class AdminStudentServiceTests
         Assert.True(result.Value!.IsActive);
         Assert.Empty(fixture.RefreshTokens.RevokedUserIds);
         Assert.Null(token.RevokedAtUtc);
+        Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
     }
 
     [Fact]
@@ -264,9 +269,9 @@ public sealed class AdminStudentServiceTests
         var admin = await fixture.CreateUserAsync("admin@example.com", CD.ADMIN_ROLE);
         var supervisor = await fixture.CreateUserAsync("supervisor@example.com", CD.SUPERVISOR_ROLE);
 
-        var missing = await fixture.Service.UpdateStatusAsync("missing-user", false);
-        var adminResult = await fixture.Service.UpdateStatusAsync(admin.Id, false);
-        var supervisorResult = await fixture.Service.UpdateStatusAsync(supervisor.Id, false);
+        var missing = await fixture.Service.UpdateStatusAsync(AdminActorId, "missing-user", false, ClientIp);
+        var adminResult = await fixture.Service.UpdateStatusAsync(AdminActorId, admin.Id, false, ClientIp);
+        var supervisorResult = await fixture.Service.UpdateStatusAsync(AdminActorId, supervisor.Id, false, ClientIp);
 
         foreach (var result in new[] { missing, adminResult, supervisorResult })
         {
@@ -276,6 +281,7 @@ public sealed class AdminStudentServiceTests
 
         Assert.True((await fixture.Users.FindByIdAsync(admin.Id))!.IsActive);
         Assert.True((await fixture.Users.FindByIdAsync(supervisor.Id))!.IsActive);
+        Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
     }
 
     [Fact]
@@ -284,10 +290,95 @@ public sealed class AdminStudentServiceTests
         await using var fixture = await Fixture.CreateAsync();
         var student = await fixture.CreateStudentAsync("student@example.com");
 
-        var result = await fixture.Service.UpdateStatusAsync(student.Id, null);
+        var result = await fixture.Service.UpdateStatusAsync(AdminActorId, student.Id, null, ClientIp);
 
         Assert.Equal(AdminStudentError.InvalidRequest, result.Error);
         Assert.Equal("invalid_status_payload", result.ErrorCode);
+        Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
+    }
+
+    [Fact]
+    public async Task Status_ActivationWritesAuditWithAdminActorAndTargetStudent()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var admin = await fixture.CreateUserAsync("zzadmin@example.test", CD.ADMIN_ROLE);
+        var target = await fixture.CreateStudentAsync(
+            "zztarget@example.test",
+            firstName: "Qamar",
+            lastName: "Zavad",
+            active: false,
+            studentNumber: "SensitiveNumber42");
+
+        var result = await fixture.Service.UpdateStatusAsync(admin.Id, target.Id, true, ClientIp);
+
+        Assert.True(result.Succeeded);
+        var audit = Assert.Single(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
+        Assert.Equal("StudentActivated", audit.Action);
+        Assert.Equal("ApplicationUser", audit.EntityName);
+        Assert.Equal(target.Id, audit.EntityId);
+        Assert.Equal(admin.Id, audit.UserId);
+        Assert.NotEqual(target.Id, audit.UserId);
+        Assert.Equal(ClientIp, audit.IpAddress);
+        Assert.Equal("Student account activated.", audit.Description);
+        Assert.InRange(audit.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
+        AssertNoSensitiveValue(
+            audit, admin.Email, target.Email, target.FirstName, target.LastName, "SensitiveNumber42");
+    }
+
+    [Fact]
+    public async Task Status_DeactivationWritesAuditAndStillRevokesTokens()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var admin = await fixture.CreateUserAsync("zzactor@example.test", CD.ADMIN_ROLE);
+        var target = await fixture.CreateStudentAsync(
+            "zzstudent@example.test",
+            firstName: "Nadir",
+            lastName: "Qureshi",
+            studentNumber: "PrivateNumber99");
+        await fixture.RefreshTokens.IssueAsync(target.Id);
+
+        var result = await fixture.Service.UpdateStatusAsync(admin.Id, target.Id, false, ClientIp);
+
+        Assert.True(result.Succeeded);
+        var token = await fixture.Db.RefreshTokens.AsNoTracking()
+            .SingleAsync(item => item.UserId == target.Id);
+        Assert.NotNull(token.RevokedAtUtc);
+        var audit = Assert.Single(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
+        Assert.Equal("StudentDeactivated", audit.Action);
+        Assert.Equal("ApplicationUser", audit.EntityName);
+        Assert.Equal(target.Id, audit.EntityId);
+        Assert.Equal(admin.Id, audit.UserId);
+        Assert.NotEqual(target.Id, audit.UserId);
+        Assert.Equal(ClientIp, audit.IpAddress);
+        Assert.Equal("Student account deactivated.", audit.Description);
+        Assert.InRange(audit.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
+        AssertNoSensitiveValue(
+            audit, admin.Email, target.Email, target.FirstName, target.LastName, "PrivateNumber99");
+    }
+
+    [Fact]
+    public async Task Status_FailedAuditSave_RollsBackStatusAndRefreshTokenRevocation()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var admin = await fixture.CreateUserAsync("atomic-admin@example.com", CD.ADMIN_ROLE);
+        var target = await fixture.CreateStudentAsync("atomic-target@example.com");
+        await fixture.RefreshTokens.IssueAsync(target.Id);
+
+        await fixture.Db.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER FailAuditInsert BEFORE INSERT ON \"AuditLogs\" " +
+            "WHEN NEW.\"Action\" = 'StudentDeactivated' " +
+            "BEGIN SELECT RAISE(ABORT, 'audit insert failed'); END;");
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => fixture.Service.UpdateStatusAsync(
+            admin.Id, target.Id, false, ClientIp));
+
+        fixture.Db.ChangeTracker.Clear();
+        var stored = await fixture.Users.FindByIdAsync(target.Id);
+        Assert.True(stored!.IsActive);
+        var token = await fixture.Db.RefreshTokens.AsNoTracking()
+            .SingleAsync(item => item.UserId == target.Id);
+        Assert.Null(token.RevokedAtUtc);
+        Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
     }
 
     [Fact]
@@ -371,6 +462,22 @@ public sealed class AdminStudentServiceTests
         Assert.Equal(ProjectProposalError.AccountDisabled, proposals.Error);
     }
 
+    private static void AssertNoSensitiveValue(AuditLog audit, params string?[] values)
+    {
+        var fields = new[]
+        {
+            audit.UserId, audit.IpAddress, audit.Action,
+            audit.Description, audit.EntityName, audit.EntityId
+        };
+
+        foreach (var value in values.Where(value => !string.IsNullOrEmpty(value)))
+        {
+            Assert.All(fields, field => Assert.False(
+                (field ?? string.Empty).Contains(value!, StringComparison.OrdinalIgnoreCase),
+                "An audit field contains a sensitive value."));
+        }
+    }
+
     private sealed class Fixture : IAsyncDisposable
     {
         private static readonly JwtSettings JwtSettings = new()
@@ -424,7 +531,9 @@ public sealed class AdminStudentServiceTests
                 new Repository<ApplicationUser>(db),
                 new Repository<IdentityUserRole<string>>(db),
                 new Repository<IdentityRole>(db),
-                RefreshTokens);
+                RefreshTokens,
+                db,
+                new Repository<AuditLog>(db));
             Auth = new AuthService(
                 Users, studentProfiles, emailSender, tokenService, realRefreshTokens);
             Profiles = new StudentProfileService(

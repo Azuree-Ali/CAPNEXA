@@ -216,7 +216,11 @@ public sealed class ProfileEndpointTests
         public Task<AdminStudentResult<AdminStudentListDto>> GetStudentsAsync(AdminStudentQueryDto query)
             => Task.FromResult(new AdminStudentResult<AdminStudentListDto>(new AdminStudentListDto()));
 
-        public Task<AdminStudentResult<AdminStudentStatusDto>> UpdateStatusAsync(string userId, bool? isActive)
+        public Task<AdminStudentResult<AdminStudentStatusDto>> UpdateStatusAsync(
+            string adminUserId,
+            string userId,
+            bool? isActive,
+            string? ipAddress)
             => Task.FromResult(new AdminStudentResult<AdminStudentStatusDto>(new AdminStudentStatusDto { UserId = userId }));
     }
 }

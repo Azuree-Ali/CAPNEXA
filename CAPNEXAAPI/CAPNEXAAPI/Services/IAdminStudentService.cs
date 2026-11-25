@@ -22,5 +22,9 @@ public sealed record AdminStudentResult<T>(
 public interface IAdminStudentService
 {
     Task<AdminStudentResult<AdminStudentListDto>> GetStudentsAsync(AdminStudentQueryDto query);
-    Task<AdminStudentResult<AdminStudentStatusDto>> UpdateStatusAsync(string userId, bool? isActive);
+    Task<AdminStudentResult<AdminStudentStatusDto>> UpdateStatusAsync(
+        string adminUserId,
+        string userId,
+        bool? isActive,
+        string? ipAddress);
 }

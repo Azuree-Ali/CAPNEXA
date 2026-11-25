@@ -1,10 +1,13 @@
+using System.Net;
 using System.Reflection;
+using System.Security.Claims;
 using CAPNEXAAPI.Areas.Admin.Controllers;
 using CAPNEXAAPI.DTOs.Request;
 using CAPNEXAAPI.DTOs.Response;
 using CAPNEXAAPI.Services;
 using CAPNEXAAPI.Utils;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Xunit;
 
@@ -100,7 +103,60 @@ public sealed class AdminStudentsControllerTests
 
         var ok = Assert.IsType<OkObjectResult>(result);
         Assert.Same(value, ok.Value);
-        Assert.Equal(("student-1", (bool?)false), admin.LastStatus);
+        Assert.NotNull(admin.LastStatus);
+        Assert.Equal("student-1", admin.LastStatus.Value.UserId);
+        Assert.Equal((bool?)false, admin.LastStatus.Value.IsActive);
+    }
+
+    [Fact]
+    public async Task UpdateStatus_PassesAdminClaimsAndClientIpToService()
+    {
+        var admin = new FakeAdminStudentService
+        {
+            StatusResult = new AdminStudentResult<AdminStudentStatusDto>(
+                new AdminStudentStatusDto { UserId = "student-42", IsActive = false })
+        };
+        var controller = Controller(admin);
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim(ClaimTypes.NameIdentifier, "admin-actor")], "Test"))
+            }
+        };
+        controller.HttpContext.Connection.RemoteIpAddress = IPAddress.Parse("10.1.2.3");
+
+        await controller.UpdateStudentStatus(
+            "student-42", new UpdateStudentStatusDto { IsActive = false });
+
+        Assert.NotNull(admin.LastStatus);
+        Assert.Equal("student-42", admin.LastStatus.Value.UserId);
+        Assert.Equal((bool?)false, admin.LastStatus.Value.IsActive);
+        Assert.Equal("admin-actor", admin.LastStatus.Value.AdminUserId);
+        Assert.Equal("10.1.2.3", admin.LastStatus.Value.IpAddress);
+    }
+
+    [Fact]
+    public async Task UpdateStatus_UsesSubClaimWhenNameIdentifierIsMissing()
+    {
+        var admin = new FakeAdminStudentService();
+        var controller = Controller(admin);
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim("sub", "admin-sub-actor")], "Test"))
+            }
+        };
+
+        await controller.UpdateStudentStatus(
+            "student-42", new UpdateStudentStatusDto { IsActive = true });
+
+        Assert.NotNull(admin.LastStatus);
+        Assert.Equal("admin-sub-actor", admin.LastStatus.Value.AdminUserId);
+        Assert.Null(admin.LastStatus.Value.IpAddress);
     }
 
     [Fact]
@@ -151,7 +207,9 @@ public sealed class AdminStudentsControllerTests
 
         Assert.Equal(400, Assert.IsAssignableFrom<ObjectResult>(result).StatusCode);
         Assert.Contains("invalid_status_payload", BodyOf(result));
-        Assert.Equal(("student-1", (bool?)null), admin.LastStatus);
+        Assert.NotNull(admin.LastStatus);
+        Assert.Equal("student-1", admin.LastStatus.Value.UserId);
+        Assert.Null(admin.LastStatus.Value.IsActive);
     }
 
     [Fact]
@@ -240,7 +298,11 @@ public sealed class AdminStudentsControllerTests
         public AdminStudentResult<AdminStudentStatusDto> StatusResult { get; init; }
             = new(new AdminStudentStatusDto());
         public AdminStudentQueryDto? LastQuery { get; private set; }
-        public (string UserId, bool? IsActive)? LastStatus { get; private set; }
+        public (string UserId, bool? IsActive, string AdminUserId, string? IpAddress)? LastStatus
+        {
+            get;
+            private set;
+        }
 
         public Task<AdminStudentResult<AdminStudentListDto>> GetStudentsAsync(AdminStudentQueryDto query)
         {
@@ -248,9 +310,13 @@ public sealed class AdminStudentsControllerTests
             return Task.FromResult(ListResult);
         }
 
-        public Task<AdminStudentResult<AdminStudentStatusDto>> UpdateStatusAsync(string userId, bool? isActive)
+        public Task<AdminStudentResult<AdminStudentStatusDto>> UpdateStatusAsync(
+            string adminUserId,
+            string userId,
+            bool? isActive,
+            string? ipAddress)
         {
-            LastStatus = (userId, isActive);
+            LastStatus = (userId, isActive, adminUserId, ipAddress);
             return Task.FromResult(StatusResult);
         }
     }

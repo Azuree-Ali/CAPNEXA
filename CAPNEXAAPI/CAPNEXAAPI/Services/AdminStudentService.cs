@@ -1,3 +1,4 @@
+using CAPNEXAAPI.DataAccess;
 using CAPNEXAAPI.DTOs.Request;
 using CAPNEXAAPI.DTOs.Response;
 using CAPNEXAAPI.Models;
@@ -19,19 +20,25 @@ public sealed class AdminStudentService : IAdminStudentService
     private readonly IRepository<IdentityUserRole<string>> _userRoles;
     private readonly IRepository<IdentityRole> _roles;
     private readonly IRefreshTokenService _refreshTokens;
+    private readonly ApplicationDbContext _db;
+    private readonly IRepository<AuditLog> _auditLogs;
 
     public AdminStudentService(
         UserManager<ApplicationUser> users,
         IRepository<ApplicationUser> userRepository,
         IRepository<IdentityUserRole<string>> userRoles,
         IRepository<IdentityRole> roles,
-        IRefreshTokenService refreshTokens)
+        IRefreshTokenService refreshTokens,
+        ApplicationDbContext db,
+        IRepository<AuditLog> auditLogs)
     {
         _users = users;
         _userRepository = userRepository;
         _userRoles = userRoles;
         _roles = roles;
         _refreshTokens = refreshTokens;
+        _db = db;
+        _auditLogs = auditLogs;
     }
 
     public async Task<AdminStudentResult<AdminStudentListDto>> GetStudentsAsync(AdminStudentQueryDto query)
@@ -145,7 +152,11 @@ public sealed class AdminStudentService : IAdminStudentService
         });
     }
 
-    public async Task<AdminStudentResult<AdminStudentStatusDto>> UpdateStatusAsync(string userId, bool? isActive)
+    public async Task<AdminStudentResult<AdminStudentStatusDto>> UpdateStatusAsync(
+        string adminUserId,
+        string userId,
+        bool? isActive,
+        string? ipAddress)
     {
         if (isActive is null)
             return Failure<AdminStudentStatusDto>(
@@ -167,6 +178,9 @@ public sealed class AdminStudentService : IAdminStudentService
             return Success(ToStatus(user));
 
         user.IsActive = isActive.Value;
+
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+
         var updateResult = await _users.UpdateAsync(user);
         if (!updateResult.Succeeded)
             return Failure<AdminStudentStatusDto>(
@@ -175,6 +189,20 @@ public sealed class AdminStudentService : IAdminStudentService
 
         if (!user.IsActive)
             await _refreshTokens.RevokeAllAsync(user.Id);
+
+        await _auditLogs.CreateAsync(new AuditLog
+        {
+            UserId = adminUserId,
+            IpAddress = ipAddress,
+            Action = user.IsActive ? "StudentActivated" : "StudentDeactivated",
+            EntityName = "ApplicationUser",
+            EntityId = user.Id,
+            Description = user.IsActive
+                ? "Student account activated."
+                : "Student account deactivated."
+        });
+        await _auditLogs.CommitAsync();
+        await transaction.CommitAsync();
 
         return Success(ToStatus(user));
     }
