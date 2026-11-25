@@ -11,6 +11,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Xunit;
 
@@ -428,7 +429,8 @@ public sealed class AdminStudentServiceTests
                 Users, studentProfiles, emailSender, tokenService, realRefreshTokens);
             Profiles = new StudentProfileService(
                 Users, studentProfiles, teams, teamMembers, projects, emailSender,
-                realRefreshTokens, configuration);
+                realRefreshTokens, configuration, db, new Repository<AuditLog>(db),
+                provider.GetRequiredService<ILogger<StudentProfileService>>());
             Teams = new TeamService(teams, teamMembers, studentProfiles);
             Proposals = new ProjectProposalService(projects, studentProfiles, teamMembers);
         }

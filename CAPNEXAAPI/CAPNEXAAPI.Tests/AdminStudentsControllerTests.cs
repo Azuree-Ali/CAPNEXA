@@ -265,22 +265,23 @@ public sealed class AdminStudentsControllerTests
             => throw new NotSupportedException();
 
         public Task<ProfileOperationResult<StudentProfileDto>> UpdateOwnProfileAsync(
-            string userId, UpdateStudentProfileDto request)
+            string userId, UpdateStudentProfileDto request, string? ipAddress)
             => throw new NotSupportedException();
 
         public Task<ProfileOperationResult<bool>> ChangeOwnPasswordAsync(
-            string userId, ChangeStudentPasswordDto request)
+            string userId, ChangeStudentPasswordDto request, string? ipAddress)
             => throw new NotSupportedException();
 
         public Task<ProfileOperationResult<StudentProfileDto>> CompleteOwnProfileAsync(
-            string userId, CompleteStudentProfileDto request)
+            string userId, CompleteStudentProfileDto request, string? ipAddress)
             => throw new NotSupportedException();
 
-        public Task<ProfileOperationResult<bool>> RequestEmailChangeAsync(string userId, string newEmail)
+        public Task<ProfileOperationResult<bool>> RequestEmailChangeAsync(
+            string userId, string newEmail, string? ipAddress)
             => throw new NotSupportedException();
 
         public Task<ProfileOperationResult<bool>> ConfirmEmailChangeAsync(
-            string userId, string newEmail, string token)
+            string userId, string newEmail, string token, string? ipAddress)
             => throw new NotSupportedException();
 
         public Task<ProfileOperationResult<StudentProfileDto>> GetStudentProfileForAdminAsync(string userId)

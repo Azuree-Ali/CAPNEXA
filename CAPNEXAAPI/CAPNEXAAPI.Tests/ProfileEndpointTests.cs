@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Net;
 using System.Security.Claims;
 using CAPNEXAAPI.Areas.Admin.Controllers;
 using CAPNEXAAPI.Areas.Student.Controllers;
@@ -16,6 +17,7 @@ namespace CAPNEXAAPI.Tests;
 public sealed class ProfileEndpointTests
 {
     private const string UserId = "student-1";
+    private const string ClientIp = "10.9.8.7";
 
     [Fact]
     public async Task GetProfile_ReturnsProfileForAuthenticatedStudent()
@@ -40,6 +42,7 @@ public sealed class ProfileEndpointTests
 
         Assert.IsType<OkObjectResult>(result);
         Assert.Same(request, service.LastUpdateRequest);
+        Assert.Equal(ClientIp, service.LastIpAddress);
     }
 
     [Fact]
@@ -53,6 +56,7 @@ public sealed class ProfileEndpointTests
 
         Assert.IsType<NoContentResult>(result);
         Assert.Same(request, service.LastPasswordRequest);
+        Assert.Equal(ClientIp, service.LastIpAddress);
     }
 
     [Theory]
@@ -80,6 +84,7 @@ public sealed class ProfileEndpointTests
 
         Assert.IsType<OkObjectResult>(result);
         Assert.Same(request, service.LastCompleteRequest);
+        Assert.Equal(ClientIp, service.LastIpAddress);
     }
 
     [Fact]
@@ -91,6 +96,7 @@ public sealed class ProfileEndpointTests
         var ok = Assert.IsType<OkObjectResult>(result);
         Assert.Contains("email_change_confirmation_sent", ok.Value!.ToString());
         Assert.Equal("new@example.com", service.LastEmail);
+        Assert.Equal(ClientIp, service.LastIpAddress);
     }
 
     [Fact]
@@ -117,6 +123,7 @@ public sealed class ProfileEndpointTests
 
         Assert.IsType<OkObjectResult>(result);
         Assert.Equal((UserId, "new@example.com", "token"), service.LastConfirmation);
+        Assert.Equal(ClientIp, service.LastIpAddress);
     }
 
     [Fact]
@@ -163,17 +170,16 @@ public sealed class ProfileEndpointTests
 
     private static ProfileController StudentController(FakeStudentProfileService service)
     {
-        var controller = new ProfileController(service)
+        var context = new DefaultHttpContext
         {
-            ControllerContext = new ControllerContext
-            {
-                HttpContext = new DefaultHttpContext
-                {
-                    User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, UserId) }, "test"))
-                }
-            }
+            User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, UserId) }, "test"))
         };
-        return controller;
+        context.Connection.RemoteIpAddress = IPAddress.Parse(ClientIp);
+
+        return new ProfileController(service)
+        {
+            ControllerContext = new ControllerContext { HttpContext = context }
+        };
     }
 
     private static StudentProfileDto Profile() => new() { UserId = UserId, FirstName = "Ali", LastName = "Hassan", Teams = [] };
@@ -188,6 +194,7 @@ public sealed class ProfileEndpointTests
         public ProfileOperationResult<bool> EmailRequestResult { get; init; } = Ok(true);
         public ProfileOperationResult<bool> EmailConfirmResult { get; init; } = Ok(true);
         public string? LastUserId { get; private set; }
+        public string? LastIpAddress { get; private set; }
         public string? LastAdminUserId { get; private set; }
         public string? LastEmail { get; private set; }
         public (string UserId, string Email, string Token)? LastConfirmation { get; private set; }
@@ -196,11 +203,11 @@ public sealed class ProfileEndpointTests
         public CompleteStudentProfileDto? LastCompleteRequest { get; private set; }
 
         public Task<ProfileOperationResult<StudentProfileDto>> GetOwnProfileAsync(string userId) { LastUserId = userId; return Task.FromResult(OwnProfileResult); }
-        public Task<ProfileOperationResult<StudentProfileDto>> UpdateOwnProfileAsync(string userId, UpdateStudentProfileDto request) { LastUserId = userId; LastUpdateRequest = request; return Task.FromResult(OwnProfileResult); }
-        public Task<ProfileOperationResult<bool>> ChangeOwnPasswordAsync(string userId, ChangeStudentPasswordDto request) { LastUserId = userId; LastPasswordRequest = request; return Task.FromResult(PasswordResult); }
-        public Task<ProfileOperationResult<StudentProfileDto>> CompleteOwnProfileAsync(string userId, CompleteStudentProfileDto request) { LastUserId = userId; LastCompleteRequest = request; return Task.FromResult(OwnProfileResult); }
-        public Task<ProfileOperationResult<bool>> RequestEmailChangeAsync(string userId, string newEmail) { LastUserId = userId; LastEmail = newEmail; return Task.FromResult(EmailRequestResult); }
-        public Task<ProfileOperationResult<bool>> ConfirmEmailChangeAsync(string userId, string newEmail, string token) { LastConfirmation = (userId, newEmail, token); return Task.FromResult(EmailConfirmResult); }
+        public Task<ProfileOperationResult<StudentProfileDto>> UpdateOwnProfileAsync(string userId, UpdateStudentProfileDto request, string? ipAddress) { LastUserId = userId; LastUpdateRequest = request; LastIpAddress = ipAddress; return Task.FromResult(OwnProfileResult); }
+        public Task<ProfileOperationResult<bool>> ChangeOwnPasswordAsync(string userId, ChangeStudentPasswordDto request, string? ipAddress) { LastUserId = userId; LastPasswordRequest = request; LastIpAddress = ipAddress; return Task.FromResult(PasswordResult); }
+        public Task<ProfileOperationResult<StudentProfileDto>> CompleteOwnProfileAsync(string userId, CompleteStudentProfileDto request, string? ipAddress) { LastUserId = userId; LastCompleteRequest = request; LastIpAddress = ipAddress; return Task.FromResult(OwnProfileResult); }
+        public Task<ProfileOperationResult<bool>> RequestEmailChangeAsync(string userId, string newEmail, string? ipAddress) { LastUserId = userId; LastEmail = newEmail; LastIpAddress = ipAddress; return Task.FromResult(EmailRequestResult); }
+        public Task<ProfileOperationResult<bool>> ConfirmEmailChangeAsync(string userId, string newEmail, string token, string? ipAddress) { LastConfirmation = (userId, newEmail, token); LastIpAddress = ipAddress; return Task.FromResult(EmailConfirmResult); }
         public Task<ProfileOperationResult<StudentProfileDto>> GetStudentProfileForAdminAsync(string userId) { LastAdminUserId = userId; return Task.FromResult(AdminProfileResult); }
     }
 

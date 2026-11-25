@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Mail;
+using CAPNEXAAPI.DataAccess;
 using CAPNEXAAPI.DTOs.Request;
 using CAPNEXAAPI.DTOs.Response;
 using CAPNEXAAPI.Models;
@@ -8,6 +9,7 @@ using CAPNEXAAPI.Utils;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Logging;
 
 namespace CAPNEXAAPI.Services;
 
@@ -21,6 +23,9 @@ public sealed class StudentProfileService : IStudentProfileService
     private readonly IEmailSender _emailSender;
     private readonly IRefreshTokenService _refreshTokens;
     private readonly IConfiguration _configuration;
+    private readonly ApplicationDbContext _db;
+    private readonly IRepository<AuditLog> _auditLogs;
+    private readonly ILogger<StudentProfileService> _logger;
 
     public StudentProfileService(
         UserManager<ApplicationUser> users,
@@ -30,7 +35,10 @@ public sealed class StudentProfileService : IStudentProfileService
         IRepository<Project> projects,
         IEmailSender emailSender,
         IRefreshTokenService refreshTokens,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        ApplicationDbContext db,
+        IRepository<AuditLog> auditLogs,
+        ILogger<StudentProfileService> logger)
     {
         _users = users;
         _studentProfiles = studentProfiles;
@@ -40,6 +48,9 @@ public sealed class StudentProfileService : IStudentProfileService
         _emailSender = emailSender;
         _refreshTokens = refreshTokens;
         _configuration = configuration;
+        _db = db;
+        _auditLogs = auditLogs;
+        _logger = logger;
     }
 
     public async Task<ProfileOperationResult<StudentProfileDto>> GetOwnProfileAsync(string userId)
@@ -55,7 +66,8 @@ public sealed class StudentProfileService : IStudentProfileService
 
     public async Task<ProfileOperationResult<StudentProfileDto>> UpdateOwnProfileAsync(
         string userId,
-        UpdateStudentProfileDto request)
+        UpdateStudentProfileDto request,
+        string? ipAddress)
     {
         var user = await _users.FindByIdAsync(userId);
         if (user is null)
@@ -65,19 +77,40 @@ public sealed class StudentProfileService : IStudentProfileService
 
         var firstName = request.FirstName.Trim();
         var lastName = request.LastName.Trim();
+        var namesChanged =
+            !string.Equals(firstName, user.FirstName, StringComparison.Ordinal) ||
+            !string.Equals(lastName, user.LastName, StringComparison.Ordinal);
+
         user.FirstName = firstName;
         user.LastName = lastName;
+
+        await using var transaction = await _db.Database.BeginTransactionAsync();
 
         var updateResult = await _users.UpdateAsync(user);
         if (!updateResult.Succeeded)
             return Failure<StudentProfileDto>(ProfileOperationError.InvalidRequest, "profile_update_failed");
+
+        if (namesChanged)
+        {
+            await AddAuditAsync(
+                userId,
+                ipAddress,
+                "StudentProfileUpdated",
+                "ApplicationUser",
+                user.Id,
+                "Student profile updated.");
+            await _auditLogs.CommitAsync();
+        }
+
+        await transaction.CommitAsync();
 
         return Success(await BuildProfileAsync(user));
     }
 
     public async Task<ProfileOperationResult<bool>> ChangeOwnPasswordAsync(
         string userId,
-        ChangeStudentPasswordDto request)
+        ChangeStudentPasswordDto request,
+        string? ipAddress)
     {
         var user = await _users.FindByIdAsync(userId);
         if (user is null)
@@ -92,6 +125,8 @@ public sealed class StudentProfileService : IStudentProfileService
         if (!hasPassword && !await _users.IsEmailConfirmedAsync(user))
             return Failure<bool>(ProfileOperationError.Forbidden, "email_not_confirmed");
 
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+
         var passwordResult = hasPassword
             ? await _users.ChangePasswordAsync(user, request.CurrentPassword!, request.NewPassword)
             : await _users.AddPasswordAsync(user, request.NewPassword);
@@ -105,12 +140,23 @@ public sealed class StudentProfileService : IStudentProfileService
         }
 
         await _refreshTokens.RevokeAllAsync(userId);
+        await AddAuditAsync(
+            userId,
+            ipAddress,
+            "PasswordChanged",
+            "ApplicationUser",
+            user.Id,
+            "Password changed successfully.");
+        await _auditLogs.CommitAsync();
+        await transaction.CommitAsync();
+
         return Success(true);
     }
 
     public async Task<ProfileOperationResult<StudentProfileDto>> CompleteOwnProfileAsync(
         string userId,
-        CompleteStudentProfileDto request)
+        CompleteStudentProfileDto request,
+        string? ipAddress)
     {
         var user = await _users.FindByIdAsync(userId);
         if (user is null)
@@ -142,13 +188,28 @@ public sealed class StudentProfileService : IStudentProfileService
             Level = string.IsNullOrWhiteSpace(request.Level) ? null : request.Level.Trim()
         };
 
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+
         await _studentProfiles.CreateAsync(profile);
         await _studentProfiles.CommitAsync();
+
+        await AddAuditAsync(
+            userId,
+            ipAddress,
+            "AcademicProfileCompleted",
+            "StudentProfile",
+            profile.Id.ToString(),
+            "Academic profile completed.");
+        await _auditLogs.CommitAsync();
+        await transaction.CommitAsync();
 
         return Success(await BuildProfileAsync(user));
     }
 
-    public async Task<ProfileOperationResult<bool>> RequestEmailChangeAsync(string userId, string newEmail)
+    public async Task<ProfileOperationResult<bool>> RequestEmailChangeAsync(
+        string userId,
+        string newEmail,
+        string? ipAddress)
     {
         var user = await _users.FindByIdAsync(userId);
         if (user is null)
@@ -208,13 +269,31 @@ public sealed class StudentProfileService : IStudentProfileService
             return Failure<bool>(ProfileOperationError.ServiceUnavailable, "email_service_unavailable");
         }
 
+        var audit = await AddAuditAsync(
+            userId,
+            ipAddress,
+            "EmailChangeRequested",
+            "ApplicationUser",
+            user.Id,
+            "Email change confirmation requested.");
+        try
+        {
+            await _auditLogs.CommitAsync();
+        }
+        catch (Exception)
+        {
+            _auditLogs.Delete(audit);
+            _logger.LogWarning("Student email change request audit could not be saved.");
+        }
+
         return Success(true);
     }
 
     public async Task<ProfileOperationResult<bool>> ConfirmEmailChangeAsync(
         string userId,
         string newEmail,
-        string token)
+        string token,
+        string? ipAddress)
     {
         var user = await _users.FindByIdAsync(userId);
         if (user is null)
@@ -231,6 +310,8 @@ public sealed class StudentProfileService : IStudentProfileService
         if (existingNameUser is not null && existingNameUser.Id != user.Id)
             return Failure<bool>(ProfileOperationError.Conflict, "email_already_in_use");
 
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+
         var emailResult = await _users.ChangeEmailAsync(user, newEmail, token);
         if (!emailResult.Succeeded)
             return Failure<bool>(ProfileOperationError.InvalidRequest, "email_change_token_invalid_or_expired");
@@ -243,6 +324,16 @@ public sealed class StudentProfileService : IStudentProfileService
 
             return Failure<bool>(ProfileOperationError.InvalidRequest, "email_change_failed");
         }
+
+        await AddAuditAsync(
+            user.Id,
+            ipAddress,
+            "EmailChanged",
+            "ApplicationUser",
+            user.Id,
+            "Email address changed successfully.");
+        await _auditLogs.CommitAsync();
+        await transaction.CommitAsync();
 
         return Success(true);
     }
@@ -338,6 +429,27 @@ public sealed class StudentProfileService : IStudentProfileService
             Level = profile?.Level,
             Teams = teams.Values.OrderBy(team => team.Name).ToArray()
         };
+    }
+
+    private async Task<AuditLog> AddAuditAsync(
+        string userId,
+        string? ipAddress,
+        string action,
+        string entityName,
+        string entityId,
+        string description)
+    {
+        var audit = new AuditLog
+        {
+            UserId = userId,
+            IpAddress = ipAddress,
+            Action = action,
+            EntityName = entityName,
+            EntityId = entityId,
+            Description = description
+        };
+        await _auditLogs.CreateAsync(audit);
+        return audit;
     }
 
     private static ProfileOperationResult<T> Success<T>(T value)

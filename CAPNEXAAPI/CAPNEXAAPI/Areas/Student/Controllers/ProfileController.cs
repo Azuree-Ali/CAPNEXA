@@ -40,7 +40,8 @@ public sealed class ProfileController : ControllerBase
         if (userId is null)
             return Unauthorized();
 
-        var result = await _profiles.UpdateOwnProfileAsync(userId, request);
+        var result = await _profiles.UpdateOwnProfileAsync(
+            userId, request, HttpContext?.Connection?.RemoteIpAddress?.ToString());
         return result.Succeeded ? Ok(result.Value) : ToError(result.Error, result.ErrorCode);
     }
 
@@ -51,7 +52,8 @@ public sealed class ProfileController : ControllerBase
         if (userId is null)
             return Unauthorized();
 
-        var result = await _profiles.ChangeOwnPasswordAsync(userId, request);
+        var result = await _profiles.ChangeOwnPasswordAsync(
+            userId, request, HttpContext?.Connection?.RemoteIpAddress?.ToString());
         if (!result.Succeeded)
             return ToError(result.Error, result.ErrorCode);
 
@@ -65,7 +67,8 @@ public sealed class ProfileController : ControllerBase
         if (userId is null)
             return Unauthorized();
 
-        var result = await _profiles.CompleteOwnProfileAsync(userId, request);
+        var result = await _profiles.CompleteOwnProfileAsync(
+            userId, request, HttpContext?.Connection?.RemoteIpAddress?.ToString());
         return result.Succeeded ? Ok(result.Value) : ToError(result.Error, result.ErrorCode);
     }
 
@@ -77,7 +80,8 @@ public sealed class ProfileController : ControllerBase
         if (userId is null)
             return Unauthorized();
 
-        var result = await _profiles.RequestEmailChangeAsync(userId, request.NewEmail);
+        var result = await _profiles.RequestEmailChangeAsync(
+            userId, request.NewEmail, HttpContext?.Connection?.RemoteIpAddress?.ToString());
         if (!result.Succeeded)
             return ToError(result.Error, result.ErrorCode);
 
@@ -130,7 +134,8 @@ public sealed class ProfileController : ControllerBase
     [Consumes("application/x-www-form-urlencoded")]
     public async Task<IActionResult> ConfirmEmailChange([FromForm] ConfirmStudentEmailChangeDto request)
     {
-        var result = await _profiles.ConfirmEmailChangeAsync(request.UserId, request.NewEmail, request.Token);
+        var result = await _profiles.ConfirmEmailChangeAsync(
+            request.UserId, request.NewEmail, request.Token, HttpContext?.Connection?.RemoteIpAddress?.ToString());
         if (!result.Succeeded)
             return ToError(result.Error, result.ErrorCode);
 
