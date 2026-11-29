@@ -9,6 +9,7 @@ public interface IAuthService
     Task<AuthOperationResult> RegisterAsync(RegisterDto request, string apiBaseUrl);
     Task<AuthOperationResult> ResendConfirmationAsync(string email, string apiBaseUrl);
     Task<EmailConfirmationResult> ConfirmEmailAsync(string userId, string token);
+    Task RecordEmailConfirmationMissingParamsAsync();
     Task<AuthOperationResult<AuthResponseDto>> LoginAsync(LoginDto request);
     Task<AuthOperationResult<AuthResponseDto>> ExternalLoginAsync(
         string provider,

@@ -122,6 +122,12 @@ public sealed class AuthService : IAuthService
         }
     }
 
+    public Task RecordEmailConfirmationMissingParamsAsync()
+        => RecordAsync(
+            SecurityAuditEvents.EmailConfirmationFailed,
+            SecurityAuditOutcomes.Failure,
+            SecurityAuditReasons.MissingParams);
+
     public async Task<EmailConfirmationResult> ConfirmEmailAsync(string userId, string token)
     {
         var user = await _users.FindByIdAsync(userId);

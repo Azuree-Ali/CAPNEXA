@@ -18,18 +18,15 @@ public sealed class AuthController : ControllerBase
     private readonly IAuthService _auth;
     private readonly IConfiguration _configuration;
     private readonly IAuthenticationSchemeProvider _schemes;
-    private readonly ISecurityAuditService? _securityAudit;
 
     public AuthController(
         IAuthService auth,
         IConfiguration configuration,
-        IAuthenticationSchemeProvider schemes,
-        ISecurityAuditService? securityAudit = null)
+        IAuthenticationSchemeProvider schemes)
     {
         _auth = auth;
         _configuration = configuration;
         _schemes = schemes;
-        _securityAudit = securityAudit;
     }
 
     [HttpPost("register")]
@@ -67,7 +64,7 @@ public sealed class AuthController : ControllerBase
         bool confirmed;
         if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(token))
         {
-            await RecordEmailConfirmationFailureAsync(SecurityAuditReasons.MissingParams);
+            await _auth.RecordEmailConfirmationMissingParamsAsync();
             confirmed = false;
         }
         else
@@ -120,14 +117,6 @@ public sealed class AuthController : ControllerBase
 
         return Challenge(provider);
     }
-
-    private Task RecordEmailConfirmationFailureAsync(string reasonCode)
-        => _securityAudit?.RecordAsync(new SecurityAuditEntry
-        {
-            EventType = SecurityAuditEvents.EmailConfirmationFailed,
-            Outcome = SecurityAuditOutcomes.Failure,
-            ReasonCode = reasonCode
-        }) ?? Task.CompletedTask;
 
     private string GetApiBaseUrl()
         => _configuration["AppUrls:ApiBaseUrl"]?.TrimEnd('/')
