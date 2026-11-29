@@ -765,3 +765,106 @@ These are planned backend features, not available endpoints in the current API. 
 10. **Audit history**: record and provide authorized access to important administrative/workflow events.
 
 Each future student feature endpoint must check that the authenticated user has the Student role and a completed academic profile. If incomplete, return `403` with `{ "code": "profile_completion_required", "message": "Complete your academic profile before using this feature." }`. Keep profile read/completion and account-maintenance endpoints available during onboarding. Admin dashboard endpoints remain governed by Admin authorization and are not blocked by student onboarding.
+
+## 8. Admin audit log
+
+**ADMIN WEB DASHBOARD ONLY — NOT FOR FLUTTER STUDENT FLOWS**
+
+These endpoints provide read-only access to the general business `AuditLog` only. They exclude security audit events. Reading the audit log never creates another audit row. `entityType` is the general audit entity name such as `Project`, `Team`, `ApplicationUser`, or `SupervisorProfile`, and `entityId` is always compared as a string and is never parsed as an integer.
+
+### List audit log entries
+
+`GET /api/Admin/AuditLogs`
+
+| Query | Type | Default | Rules |
+|---|---|---|---|
+| `action` | string | none | Exact match after trimming; must be one of the 18 actions returned by the actions endpoint |
+| `entityType` | string | none | Exact match after trimming against the general audit entity name |
+| `entityId` | string | none | Exact string match after trimming; never parsed as an integer |
+| `userId` | string | none | Exact match after trimming against the actor user id |
+| `from` | DateTime | none | Inclusive lower bound on `createdAt` |
+| `to` | DateTime | none | Inclusive upper bound on `createdAt` |
+| `page` | int | 1 | Must be at least 1 |
+| `pageSize` | int | 20 | 1 to 100 |
+
+String filters are trimmed and blank values are ignored. `from` and `to` are inclusive. A `DateTimeKind.Unspecified` value is treated as UTC, and a `DateTimeKind.Local` value is converted to UTC before querying. A date-only `to` value such as `2026-11-16` means the start of that day (`00:00:00` UTC); it is not extended to the end of the day. If `from` is later than `to`, the request is rejected.
+
+Results are ordered by `createdAt` descending, then `id` descending. The total count is calculated before paging, and paging is performed by the database. `actorName` is the active user's first and last name joined with a space; it is `null` when the user no longer exists or the audit row has no user id. Responses never include an IP address field.
+
+```json
+{
+  "items": [
+    {
+      "id": 42,
+      "action": "ProposalApproved",
+      "entityType": "Project",
+      "entityId": "12",
+      "userId": "6f1a...",
+      "actorName": "Ada Admin",
+      "description": "Project proposal approved.",
+      "createdAt": "2026-11-16T08:15:00Z"
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
+Errors:
+
+- `400 {"code":"invalid_action_filter","message":"Action must be one of the supported audit log actions."}`
+- `400 {"code":"invalid_date_range","message":"From must be less than or equal to To."}`
+- `400 {"code":"invalid_pagination","message":"Page must be at least 1 and pageSize must be between 1 and 100."}`
+- `500 {"code":"admin_audit_log_operation_failed","message":"The audit log operation could not be completed."}`
+
+### Audit log entry details
+
+`GET /api/Admin/AuditLogs/{id}`
+
+Returns the same item contract as the list endpoint. Missing rows return `404 {"code":"audit_log_not_found","message":"The audit log entry was not found."}`.
+
+```json
+{
+  "id": 42,
+  "action": "ProposalApproved",
+  "entityType": "Project",
+  "entityId": "12",
+  "userId": "6f1a...",
+  "actorName": "Ada Admin",
+  "description": "Project proposal approved.",
+  "createdAt": "2026-11-16T08:15:00Z"
+}
+```
+
+### Supported audit log actions
+
+`GET /api/Admin/AuditLogs/actions`
+
+Returns exactly the 18 general audit actions in a stable order, grouped for dashboard filters. This route is not captured by the numeric detail route.
+
+```json
+{
+  "actions": [
+    { "action": "StudentActivated", "group": "Admin" },
+    { "action": "StudentDeactivated", "group": "Admin" },
+    { "action": "ProposalApproved", "group": "Admin" },
+    { "action": "ProposalRejected", "group": "Admin" },
+    { "action": "SupervisorCapacityUpdated", "group": "Admin" },
+    { "action": "SupervisorAssigned", "group": "Admin" },
+    { "action": "SupervisorReassigned", "group": "Admin" },
+    { "action": "StudentProfileUpdated", "group": "StudentAccount" },
+    { "action": "PasswordChanged", "group": "StudentAccount" },
+    { "action": "AcademicProfileCompleted", "group": "StudentAccount" },
+    { "action": "EmailChangeRequested", "group": "StudentAccount" },
+    { "action": "EmailChanged", "group": "StudentAccount" },
+    { "action": "TeamCreated", "group": "TeamsAndProposals" },
+    { "action": "TeamJoined", "group": "TeamsAndProposals" },
+    { "action": "TeamLeft", "group": "TeamsAndProposals" },
+    { "action": "ProjectProposalCreated", "group": "TeamsAndProposals" },
+    { "action": "ProjectProposalUpdated", "group": "TeamsAndProposals" },
+    { "action": "ProjectProposalSubmitted", "group": "TeamsAndProposals" }
+  ]
+}
+```
