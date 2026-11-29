@@ -19,6 +19,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<SecurityAuditLog> SecurityAuditLogs => Set<SecurityAuditLog>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -99,6 +100,28 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             entity.HasIndex(x => x.TokenHash).IsUnique();
             entity.Property(x => x.TokenHash).HasMaxLength(64).IsRequired();
             entity.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<SecurityAuditLog>(entity =>
+        {
+            entity.HasIndex(x => x.CreatedAtUtc);
+            entity.HasIndex(x => new { x.EventType, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.ActorUserId, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.TargetUserId, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.Outcome, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.IpAddress, x.EventType, x.CreatedAtUtc });
+
+            entity.Property(x => x.EventType).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.Outcome).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.ReasonCode).HasMaxLength(100);
+            entity.Property(x => x.ActorUserId).HasMaxLength(450);
+            entity.Property(x => x.TargetUserId).HasMaxLength(450);
+            entity.Property(x => x.Provider).HasMaxLength(50);
+            entity.Property(x => x.MaskedIdentifier).HasMaxLength(320);
+            entity.Property(x => x.IpAddress).HasMaxLength(64);
+            entity.Property(x => x.UserAgent).HasMaxLength(512);
+            entity.Property(x => x.CorrelationId).HasMaxLength(128);
+            entity.Property(x => x.ResourceType).HasMaxLength(100);
+            entity.Property(x => x.ResourceId).HasMaxLength(100);
         });
     }
 }
