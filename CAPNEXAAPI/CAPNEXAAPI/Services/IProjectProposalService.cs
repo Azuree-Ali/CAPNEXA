@@ -6,9 +6,9 @@ namespace CAPNEXAAPI.Services;
 public interface IProjectProposalService
 {
     Task<ProjectProposalResult<IReadOnlyList<ProjectProposalDto>>> GetMineAsync(string userId);
-    Task<ProjectProposalResult<ProjectProposalDto>> CreateAsync(string userId, CreateProjectProposalDto request, string? ipAddress);
-    Task<ProjectProposalResult<ProjectProposalDto>> UpdateAsync(string userId, int projectId, CreateProjectProposalDto request, string? ipAddress);
-    Task<ProjectProposalResult<ProjectProposalDto>> SubmitAsync(string userId, int projectId, string? ipAddress);
+    Task<ProjectProposalResult<ProjectProposalDto>> CreateAsync(string userId, CreateProjectProposalDto request);
+    Task<ProjectProposalResult<ProjectProposalDto>> UpdateAsync(string userId, int projectId, CreateProjectProposalDto request);
+    Task<ProjectProposalResult<ProjectProposalDto>> SubmitAsync(string userId, int projectId);
 }
 
 public enum ProjectProposalError

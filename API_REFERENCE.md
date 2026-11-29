@@ -314,7 +314,7 @@ Errors:
 - `400 {"code":"invalid_review_payload","message":"The review reason is too long."}`
 - `500 {"code":"admin_proposal_operation_failed","message":"..."}`
 
-Every successful decision writes an audit row with action `ProposalApproved` or `ProposalRejected`, entity `Project`, the admin user, the client IP, and a short description that never contains the reason text.
+Every successful decision writes an audit row with action `ProposalApproved` or `ProposalRejected`, entity `Project`, the admin user, and a short description that never contains the reason text.
 
 ### Admin supervisor assignment
 
@@ -510,7 +510,7 @@ Rules are evaluated in this order:
 - `409 {"code":"supervisor_capacity_reached","message":"The supervisor has reached the maximum number of projects."}`
 - `400 {"code":"invalid_supervisor_payload","message":"supervisorId is required and must be at least 1."}`
 
-A new assignment writes audit action `SupervisorAssigned`; moving a project from another supervisor writes `SupervisorReassigned`. Both use entity `Project`, the Admin id from the token, and the client IP.
+A new assignment writes audit action `SupervisorAssigned`; moving a project from another supervisor writes `SupervisorReassigned`. Both use entity `Project` and the Admin id from the token.
 
 ### Sample endpoint
 

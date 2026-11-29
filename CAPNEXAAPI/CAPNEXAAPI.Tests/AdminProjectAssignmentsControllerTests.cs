@@ -1,4 +1,3 @@
-using System.Net;
 using System.Reflection;
 using System.Security.Claims;
 using CAPNEXAAPI.Areas.Admin.Controllers;
@@ -90,7 +89,7 @@ public sealed class AdminProjectAssignmentsControllerTests
     }
 
     [Fact]
-    public async Task AssignSupervisor_ReturnsOkAndPassesAdminIdRequestAndIp()
+    public async Task AssignSupervisor_ReturnsOkAndPassesAdminIdAndRequest()
     {
         var value = new AdminProjectAssignmentDto { ProjectId = 9 };
         var service = new FakeAdminProjectAssignmentService
@@ -108,7 +107,6 @@ public sealed class AdminProjectAssignmentsControllerTests
         Assert.Equal("admin-1", service.LastAssign!.Value.AdminUserId);
         Assert.Equal(9, service.LastAssign.Value.ProjectId);
         Assert.Same(request, service.LastAssign.Value.Request);
-        Assert.Equal("10.0.0.7", service.LastAssign.Value.IpAddress);
     }
 
     [Fact]
@@ -239,8 +237,6 @@ public sealed class AdminProjectAssignmentsControllerTests
             User = new ClaimsPrincipal(new ClaimsIdentity(
                 [new Claim(ClaimTypes.NameIdentifier, "admin-1")], "test"))
         };
-        context.Connection.RemoteIpAddress = IPAddress.Parse("10.0.0.7");
-
         return new ProjectAssignmentsController(service)
         {
             ControllerContext = new ControllerContext { HttpContext = context }
@@ -257,7 +253,7 @@ public sealed class AdminProjectAssignmentsControllerTests
         public AdminProjectAssignmentResult<AdminProjectAssignmentDto> AssignResult { get; init; }
             = new(new AdminProjectAssignmentDto());
         public AdminUnassignedProjectsQueryDto? LastQuery { get; private set; }
-        public (string AdminUserId, int ProjectId, AssignSupervisorDto? Request, string? IpAddress)?
+        public (string AdminUserId, int ProjectId, AssignSupervisorDto? Request)?
             LastAssign { get; private set; }
 
         public Task<AdminProjectAssignmentResult<AdminUnassignedProjectListDto>>
@@ -271,10 +267,9 @@ public sealed class AdminProjectAssignmentsControllerTests
             AssignSupervisorAsync(
                 string adminUserId,
                 int projectId,
-                AssignSupervisorDto? request,
-                string? ipAddress)
+                AssignSupervisorDto? request)
         {
-            LastAssign = (adminUserId, projectId, request, ipAddress);
+            LastAssign = (adminUserId, projectId, request);
             return Task.FromResult(AssignResult);
         }
     }

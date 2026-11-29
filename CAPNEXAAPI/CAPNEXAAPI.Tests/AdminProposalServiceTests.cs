@@ -183,8 +183,7 @@ public sealed class AdminProposalServiceTests
             {
                 Decision = ProjectStatuses.Approved,
                 Reason = "  Looks good  "
-            },
-            "127.0.0.1");
+            });
 
         Assert.True(result.Succeeded);
         var stored = await fixture.Db.Projects.AsNoTracking().SingleAsync(item => item.Id == project.Id);
@@ -202,7 +201,6 @@ public sealed class AdminProposalServiceTests
         Assert.Equal("Project", log.EntityName);
         Assert.Equal(project.Id.ToString(), log.EntityId);
         Assert.Equal(admin.Id, log.UserId);
-        Assert.Equal("127.0.0.1", log.IpAddress);
         Assert.Equal("Project proposal approved.", log.Description);
         Assert.DoesNotContain("Looks good", log.Description);
         Assert.InRange(log.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
@@ -226,8 +224,7 @@ public sealed class AdminProposalServiceTests
             {
                 Decision = ProjectStatuses.Approved,
                 Reason = "   "
-            },
-            null);
+            });
 
         Assert.True(result.Succeeded);
         var stored = await fixture.Db.Projects.AsNoTracking().SingleAsync(item => item.Id == project.Id);
@@ -251,8 +248,7 @@ public sealed class AdminProposalServiceTests
         var missingReason = await fixture.Service.ReviewProposalAsync(
             admin.Id,
             project.Id,
-            new ReviewProjectProposalDto { Decision = ProjectStatuses.Rejected, Reason = "   " },
-            null);
+            new ReviewProjectProposalDto { Decision = ProjectStatuses.Rejected, Reason = "   " });
         var rejected = await fixture.Service.ReviewProposalAsync(
             admin.Id,
             project.Id,
@@ -260,8 +256,7 @@ public sealed class AdminProposalServiceTests
             {
                 Decision = ProjectStatuses.Rejected,
                 Reason = "  Missing requirements  "
-            },
-            null);
+            });
 
         Assert.Equal(AdminProposalError.InvalidRequest, missingReason.Error);
         Assert.Equal("rejection_reason_required", missingReason.ErrorCode);
@@ -291,8 +286,7 @@ public sealed class AdminProposalServiceTests
         var result = await fixture.Service.ReviewProposalAsync(
             admin.Id,
             project.Id,
-            new ReviewProjectProposalDto { Decision = ProjectStatuses.Rejected, Reason = "Too late" },
-            null);
+            new ReviewProjectProposalDto { Decision = ProjectStatuses.Rejected, Reason = "Too late" });
 
         Assert.Equal(AdminProposalError.Conflict, result.Error);
         Assert.Equal("proposal_not_pending_review", result.ErrorCode);
@@ -313,8 +307,7 @@ public sealed class AdminProposalServiceTests
         var result = await fixture.Service.ReviewProposalAsync(
             admin.Id,
             project.Id,
-            new ReviewProjectProposalDto { Decision = "Maybe" },
-            null);
+            new ReviewProjectProposalDto { Decision = "Maybe" });
 
         Assert.Equal(AdminProposalError.InvalidRequest, result.Error);
         Assert.Equal("invalid_decision", result.ErrorCode);
@@ -339,15 +332,13 @@ public sealed class AdminProposalServiceTests
             {
                 Decision = ProjectStatuses.Rejected,
                 Reason = "sensitive rejection reason"
-            },
-            "10.0.0.5");
+            });
 
         var log = Assert.Single(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
         Assert.Equal("ProposalRejected", log.Action);
         Assert.Equal("Project", log.EntityName);
         Assert.Equal(project.Id.ToString(), log.EntityId);
         Assert.Equal(admin.Id, log.UserId);
-        Assert.Equal("10.0.0.5", log.IpAddress);
         Assert.Equal("Project proposal rejected.", log.Description);
         Assert.DoesNotContain("sensitive rejection reason", log.Description);
         Assert.InRange(log.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
@@ -368,8 +359,7 @@ public sealed class AdminProposalServiceTests
         var result = await fixture.Service.ReviewProposalAsync(
             actingAdmin.Id,
             project.Id,
-            new ReviewProjectProposalDto { Decision = ProjectStatuses.Approved },
-            null);
+            new ReviewProjectProposalDto { Decision = ProjectStatuses.Approved });
 
         Assert.True(result.Succeeded);
         Assert.Equal(actingAdmin.Id, result.Value!.Review!.ReviewedByUserId);
@@ -397,8 +387,7 @@ public sealed class AdminProposalServiceTests
         await Assert.ThrowsAsync<DbUpdateException>(() => fixture.Service.ReviewProposalAsync(
             admin.Id,
             project.Id,
-            new ReviewProjectProposalDto { Decision = ProjectStatuses.Approved },
-            "127.0.0.2"));
+            new ReviewProjectProposalDto { Decision = ProjectStatuses.Approved }));
 
         var stored = await fixture.Db.Projects.AsNoTracking()
             .SingleAsync(item => item.Id == project.Id);

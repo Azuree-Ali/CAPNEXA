@@ -25,8 +25,7 @@ public sealed class TeamsController : ControllerBase
     {
         var result = await _teams.CreateAsync(
             GetUserId(),
-            request.Name,
-            HttpContext?.Connection?.RemoteIpAddress?.ToString());
+            request.Name);
         return result.Succeeded ? Ok(result.Value) : ToError(result.Error);
     }
 
@@ -42,8 +41,7 @@ public sealed class TeamsController : ControllerBase
     {
         var result = await _teams.JoinAsync(
             GetUserId(),
-            request.TeamCode,
-            HttpContext?.Connection?.RemoteIpAddress?.ToString());
+            request.TeamCode);
         return result.Succeeded ? Ok(result.Value) : ToError(result.Error);
     }
 
@@ -51,8 +49,7 @@ public sealed class TeamsController : ControllerBase
     public async Task<IActionResult> Leave()
     {
         var result = await _teams.LeaveAsync(
-            GetUserId(),
-            HttpContext?.Connection?.RemoteIpAddress?.ToString());
+            GetUserId());
         return result.Succeeded ? NoContent() : ToError(result.Error);
     }
 

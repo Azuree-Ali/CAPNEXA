@@ -163,8 +163,7 @@ public sealed class AdminProjectAssignmentServiceTests
         var result = await fixture.AssignmentService.AssignSupervisorAsync(
             admin.Id,
             project.Id,
-            new AssignSupervisorDto { SupervisorId = supervisor.Id },
-            "10.4.5.6");
+            new AssignSupervisorDto { SupervisorId = supervisor.Id });
 
         Assert.True(result.Succeeded);
         var value = result.Value!;
@@ -196,7 +195,6 @@ public sealed class AdminProjectAssignmentServiceTests
         Assert.Equal("Project", log.EntityName);
         Assert.Equal(project.Id.ToString(), log.EntityId);
         Assert.Equal(admin.Id, log.UserId);
-        Assert.Equal("10.4.5.6", log.IpAddress);
         Assert.Equal("Supervisor assigned to project.", log.Description);
         Assert.InRange(log.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
     }
@@ -218,8 +216,7 @@ public sealed class AdminProjectAssignmentServiceTests
         var result = await fixture.AssignmentService.AssignSupervisorAsync(
             admin.Id,
             project.Id,
-            new AssignSupervisorDto { SupervisorId = supervisor.Id },
-            "10.7.7.7");
+            new AssignSupervisorDto { SupervisorId = supervisor.Id });
 
         Assert.True(result.Succeeded);
         Assert.Equal(1, result.Value!.Supervisor.AssignedProjectsCount);
@@ -249,8 +246,7 @@ public sealed class AdminProjectAssignmentServiceTests
         var result = await fixture.AssignmentService.AssignSupervisorAsync(
             admin.Id,
             project.Id,
-            new AssignSupervisorDto { SupervisorId = next.Id },
-            "10.8.8.8");
+            new AssignSupervisorDto { SupervisorId = next.Id });
 
         Assert.True(result.Succeeded);
         Assert.Equal(next.Id, result.Value!.Supervisor.SupervisorId);
@@ -272,7 +268,6 @@ public sealed class AdminProjectAssignmentServiceTests
         Assert.Equal("Project", log.EntityName);
         Assert.Equal(project.Id.ToString(), log.EntityId);
         Assert.Equal(admin.Id, log.UserId);
-        Assert.Equal("10.8.8.8", log.IpAddress);
         Assert.Equal("Project assigned to a different supervisor.", log.Description);
         Assert.InRange(log.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
     }
@@ -288,8 +283,7 @@ public sealed class AdminProjectAssignmentServiceTests
         var result = await fixture.AssignmentService.AssignSupervisorAsync(
             admin.Id,
             999,
-            new AssignSupervisorDto { SupervisorId = supervisor.Id },
-            null);
+            new AssignSupervisorDto { SupervisorId = supervisor.Id });
 
         Assert.Equal(AdminProjectAssignmentError.NotFound, result.Error);
         Assert.Equal("project_not_found", result.ErrorCode);
@@ -320,8 +314,7 @@ public sealed class AdminProjectAssignmentServiceTests
             var result = await fixture.AssignmentService.AssignSupervisorAsync(
                 admin.Id,
                 project.Id,
-                new AssignSupervisorDto { SupervisorId = supervisor.Id },
-                null);
+                new AssignSupervisorDto { SupervisorId = supervisor.Id });
 
             Assert.Equal(AdminProjectAssignmentError.Conflict, result.Error);
             Assert.Equal("project_not_approved", result.ErrorCode);
@@ -348,8 +341,7 @@ public sealed class AdminProjectAssignmentServiceTests
         var result = await fixture.AssignmentService.AssignSupervisorAsync(
             admin.Id,
             project.Id,
-            new AssignSupervisorDto { SupervisorId = 999 },
-            null);
+            new AssignSupervisorDto { SupervisorId = 999 });
 
         Assert.Equal(AdminProjectAssignmentError.NotFound, result.Error);
         Assert.Equal("supervisor_not_found", result.ErrorCode);
@@ -374,8 +366,7 @@ public sealed class AdminProjectAssignmentServiceTests
         var result = await fixture.AssignmentService.AssignSupervisorAsync(
             admin.Id,
             project.Id,
-            new AssignSupervisorDto { SupervisorId = supervisor.Id },
-            null);
+            new AssignSupervisorDto { SupervisorId = supervisor.Id });
 
         Assert.Equal(AdminProjectAssignmentError.Conflict, result.Error);
         Assert.Equal("supervisor_inactive", result.ErrorCode);
@@ -399,8 +390,7 @@ public sealed class AdminProjectAssignmentServiceTests
         var result = await fixture.AssignmentService.AssignSupervisorAsync(
             admin.Id,
             project.Id,
-            new AssignSupervisorDto { SupervisorId = supervisor.Id },
-            null);
+            new AssignSupervisorDto { SupervisorId = supervisor.Id });
 
         Assert.Equal(AdminProjectAssignmentError.Conflict, result.Error);
         Assert.Equal("supervisor_capacity_reached", result.ErrorCode);
@@ -429,8 +419,7 @@ public sealed class AdminProjectAssignmentServiceTests
         var result = await fixture.AssignmentService.AssignSupervisorAsync(
             admin.Id,
             target.Id,
-            new AssignSupervisorDto { SupervisorId = supervisor.Id },
-            null);
+            new AssignSupervisorDto { SupervisorId = supervisor.Id });
 
         Assert.Equal(AdminProjectAssignmentError.Conflict, result.Error);
         Assert.Equal("supervisor_capacity_reached", result.ErrorCode);
@@ -453,11 +442,11 @@ public sealed class AdminProjectAssignmentServiceTests
             DateTime.UtcNow.AddDays(-2), DateTime.UtcNow.AddDays(-1));
 
         var nullBody = await fixture.AssignmentService.AssignSupervisorAsync(
-            admin.Id, project.Id, null, null);
+            admin.Id, project.Id, null);
         var missing = await fixture.AssignmentService.AssignSupervisorAsync(
-            admin.Id, project.Id, new AssignSupervisorDto(), null);
+            admin.Id, project.Id, new AssignSupervisorDto());
         var zero = await fixture.AssignmentService.AssignSupervisorAsync(
-            admin.Id, project.Id, new AssignSupervisorDto { SupervisorId = 0 }, null);
+            admin.Id, project.Id, new AssignSupervisorDto { SupervisorId = 0 });
 
         Assert.Equal(AdminProjectAssignmentError.InvalidRequest, nullBody.Error);
         Assert.Equal("invalid_supervisor_payload", nullBody.ErrorCode);
@@ -492,8 +481,7 @@ public sealed class AdminProjectAssignmentServiceTests
         await Assert.ThrowsAsync<DbUpdateException>(() => fixture.AssignmentService.AssignSupervisorAsync(
             admin.Id,
             project.Id,
-            new AssignSupervisorDto { SupervisorId = supervisor.Id },
-            null));
+            new AssignSupervisorDto { SupervisorId = supervisor.Id }));
 
         var stored = await fixture.Db.Projects.AsNoTracking()
             .SingleAsync(item => item.Id == project.Id);

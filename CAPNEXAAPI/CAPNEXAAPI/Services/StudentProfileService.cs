@@ -66,8 +66,7 @@ public sealed class StudentProfileService : IStudentProfileService
 
     public async Task<ProfileOperationResult<StudentProfileDto>> UpdateOwnProfileAsync(
         string userId,
-        UpdateStudentProfileDto request,
-        string? ipAddress)
+        UpdateStudentProfileDto request)
     {
         var user = await _users.FindByIdAsync(userId);
         if (user is null)
@@ -94,7 +93,6 @@ public sealed class StudentProfileService : IStudentProfileService
         {
             await AddAuditAsync(
                 userId,
-                ipAddress,
                 "StudentProfileUpdated",
                 "ApplicationUser",
                 user.Id,
@@ -109,8 +107,7 @@ public sealed class StudentProfileService : IStudentProfileService
 
     public async Task<ProfileOperationResult<bool>> ChangeOwnPasswordAsync(
         string userId,
-        ChangeStudentPasswordDto request,
-        string? ipAddress)
+        ChangeStudentPasswordDto request)
     {
         var user = await _users.FindByIdAsync(userId);
         if (user is null)
@@ -142,7 +139,6 @@ public sealed class StudentProfileService : IStudentProfileService
         await _refreshTokens.RevokeAllAsync(userId);
         await AddAuditAsync(
             userId,
-            ipAddress,
             "PasswordChanged",
             "ApplicationUser",
             user.Id,
@@ -155,8 +151,7 @@ public sealed class StudentProfileService : IStudentProfileService
 
     public async Task<ProfileOperationResult<StudentProfileDto>> CompleteOwnProfileAsync(
         string userId,
-        CompleteStudentProfileDto request,
-        string? ipAddress)
+        CompleteStudentProfileDto request)
     {
         var user = await _users.FindByIdAsync(userId);
         if (user is null)
@@ -195,7 +190,6 @@ public sealed class StudentProfileService : IStudentProfileService
 
         await AddAuditAsync(
             userId,
-            ipAddress,
             "AcademicProfileCompleted",
             "StudentProfile",
             profile.Id.ToString(),
@@ -208,8 +202,7 @@ public sealed class StudentProfileService : IStudentProfileService
 
     public async Task<ProfileOperationResult<bool>> RequestEmailChangeAsync(
         string userId,
-        string newEmail,
-        string? ipAddress)
+        string newEmail)
     {
         var user = await _users.FindByIdAsync(userId);
         if (user is null)
@@ -271,7 +264,6 @@ public sealed class StudentProfileService : IStudentProfileService
 
         var audit = await AddAuditAsync(
             userId,
-            ipAddress,
             "EmailChangeRequested",
             "ApplicationUser",
             user.Id,
@@ -292,8 +284,7 @@ public sealed class StudentProfileService : IStudentProfileService
     public async Task<ProfileOperationResult<bool>> ConfirmEmailChangeAsync(
         string userId,
         string newEmail,
-        string token,
-        string? ipAddress)
+        string token)
     {
         var user = await _users.FindByIdAsync(userId);
         if (user is null)
@@ -327,7 +318,6 @@ public sealed class StudentProfileService : IStudentProfileService
 
         await AddAuditAsync(
             user.Id,
-            ipAddress,
             "EmailChanged",
             "ApplicationUser",
             user.Id,
@@ -433,7 +423,6 @@ public sealed class StudentProfileService : IStudentProfileService
 
     private async Task<AuditLog> AddAuditAsync(
         string userId,
-        string? ipAddress,
         string action,
         string entityName,
         string entityId,
@@ -442,7 +431,6 @@ public sealed class StudentProfileService : IStudentProfileService
         var audit = new AuditLog
         {
             UserId = userId,
-            IpAddress = ipAddress,
             Action = action,
             EntityName = entityName,
             EntityId = entityId,

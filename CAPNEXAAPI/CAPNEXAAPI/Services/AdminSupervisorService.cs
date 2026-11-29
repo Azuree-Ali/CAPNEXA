@@ -138,8 +138,7 @@ public sealed class AdminSupervisorService : IAdminSupervisorService
     public async Task<AdminSupervisorResult<AdminSupervisorDetailDto>> UpdateMaxProjectsAsync(
         string adminUserId,
         int supervisorId,
-        UpdateSupervisorCapacityDto? request,
-        string? ipAddress)
+        UpdateSupervisorCapacityDto? request)
     {
         var supervisor = await _supervisors.GetOneAsync(
             item => item.Id == supervisorId,
@@ -174,7 +173,6 @@ public sealed class AdminSupervisorService : IAdminSupervisorService
         await _auditLogs.CreateAsync(new AuditLog
         {
             UserId = adminUserId,
-            IpAddress = ipAddress,
             Action = "SupervisorCapacityUpdated",
             EntityName = "SupervisorProfile",
             EntityId = supervisor.Id.ToString(),

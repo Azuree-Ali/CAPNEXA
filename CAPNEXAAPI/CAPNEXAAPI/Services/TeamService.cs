@@ -45,7 +45,7 @@ public sealed class TeamService : ITeamService
         _auditLogs = auditLogs;
     }
 
-    public async Task<TeamResult<TeamDto>> CreateAsync(string userId, string name, string? ipAddress)
+    public async Task<TeamResult<TeamDto>> CreateAsync(string userId, string name)
     {
         var student = await GetEligibleStudentAsync(userId);
         if (student is null)
@@ -78,7 +78,6 @@ public sealed class TeamService : ITeamService
         await _auditLogs.CreateAsync(new AuditLog
         {
             UserId = userId,
-            IpAddress = ipAddress,
             Action = "TeamCreated",
             EntityName = "Team",
             EntityId = team.Id.ToString(),
@@ -105,7 +104,7 @@ public sealed class TeamService : ITeamService
             : await GetTeamResultAsync(membership.TeamId);
     }
 
-    public async Task<TeamResult<TeamDto>> JoinAsync(string userId, string teamCode, string? ipAddress)
+    public async Task<TeamResult<TeamDto>> JoinAsync(string userId, string teamCode)
     {
         var student = await GetEligibleStudentAsync(userId);
         if (student is null)
@@ -128,7 +127,6 @@ public sealed class TeamService : ITeamService
         await _auditLogs.CreateAsync(new AuditLog
         {
             UserId = userId,
-            IpAddress = ipAddress,
             Action = "TeamJoined",
             EntityName = "Team",
             EntityId = team.Id.ToString(),
@@ -139,7 +137,7 @@ public sealed class TeamService : ITeamService
         return await GetTeamResultAsync(team.Id);
     }
 
-    public async Task<TeamResult<bool>> LeaveAsync(string userId, string? ipAddress)
+    public async Task<TeamResult<bool>> LeaveAsync(string userId)
     {
         var student = await GetEligibleStudentAsync(userId);
         if (student is null)
@@ -159,7 +157,6 @@ public sealed class TeamService : ITeamService
         await _auditLogs.CreateAsync(new AuditLog
         {
             UserId = userId,
-            IpAddress = ipAddress,
             Action = "TeamLeft",
             EntityName = "Team",
             EntityId = teamId.ToString(),

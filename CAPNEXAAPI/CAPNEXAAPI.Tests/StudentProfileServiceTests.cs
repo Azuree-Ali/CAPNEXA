@@ -22,7 +22,6 @@ namespace CAPNEXAAPI.Tests;
 
 public sealed class StudentProfileServiceTests
 {
-    private const string ClientIp = "10.1.2.3";
 
     [Fact]
     public async Task GetOwnProfile_MapsUserAndAcademicInformation()
@@ -79,7 +78,7 @@ public sealed class StudentProfileServiceTests
         await fixture.Db.SaveChangesAsync();
 
         var result = await fixture.Service.UpdateOwnProfileAsync(user.Id,
-            new UpdateStudentProfileDto { FirstName = " New ", LastName = " Name " }, ClientIp);
+            new UpdateStudentProfileDto { FirstName = " New ", LastName = " Name " });
 
         var saved = await fixture.Users.FindByIdAsync(user.Id);
         var academic = await fixture.Db.StudentProfiles.SingleAsync(item => item.UserId == user.Id);
@@ -95,7 +94,6 @@ public sealed class StudentProfileServiceTests
         Assert.Equal("ApplicationUser", audit.EntityName);
         Assert.Equal(user.Id, audit.EntityId);
         Assert.Equal(user.Id, audit.UserId);
-        Assert.Equal(ClientIp, audit.IpAddress);
         Assert.Equal("Student profile updated.", audit.Description);
         AssertNoSensitiveValue(audit, "New", "Name", "Test");
     }
@@ -107,7 +105,7 @@ public sealed class StudentProfileServiceTests
         var user = await fixture.CreateStudentAsync();
 
         var result = await fixture.Service.UpdateOwnProfileAsync(user.Id,
-            new UpdateStudentProfileDto { FirstName = " Test ", LastName = " Student " }, ClientIp);
+            new UpdateStudentProfileDto { FirstName = " Test ", LastName = " Student " });
 
         Assert.True(result.Succeeded);
         Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
@@ -122,8 +120,7 @@ public sealed class StudentProfileServiceTests
 
         await Assert.ThrowsAsync<DbUpdateException>(() => fixture.Service.UpdateOwnProfileAsync(
             user.Id,
-            new UpdateStudentProfileDto { FirstName = "Atomic", LastName = "Change" },
-            ClientIp));
+            new UpdateStudentProfileDto { FirstName = "Atomic", LastName = "Change" }));
 
         fixture.Db.ChangeTracker.Clear();
         var stored = await fixture.Users.FindByIdAsync(user.Id);
@@ -139,7 +136,7 @@ public sealed class StudentProfileServiceTests
         var user = await fixture.CreateStudentAsync();
 
         var result = await fixture.Service.CompleteOwnProfileAsync(user.Id,
-            new CompleteStudentProfileDto { StudentNumber = " ", Department = "CS", AcademicYear = "2026" }, ClientIp);
+            new CompleteStudentProfileDto { StudentNumber = " ", Department = "CS", AcademicYear = "2026" });
 
         Assert.Equal(ProfileOperationError.InvalidRequest, result.Error);
         Assert.Equal("required_academic_fields_missing", result.ErrorCode);
@@ -155,10 +152,10 @@ public sealed class StudentProfileServiceTests
         var second = await fixture.CreateStudentAsync("second@example.com");
         var request = new CompleteStudentProfileDto { StudentNumber = " S100 ", Department = " CS ", AcademicYear = " 2026/27 ", Level = " L3 " };
 
-        var completed = await fixture.Service.CompleteOwnProfileAsync(first.Id, request, ClientIp);
-        var repeated = await fixture.Service.CompleteOwnProfileAsync(first.Id, request, ClientIp);
+        var completed = await fixture.Service.CompleteOwnProfileAsync(first.Id, request);
+        var repeated = await fixture.Service.CompleteOwnProfileAsync(first.Id, request);
         var duplicate = await fixture.Service.CompleteOwnProfileAsync(second.Id,
-            new CompleteStudentProfileDto { StudentNumber = "S100", Department = "Math", AcademicYear = "2026" }, ClientIp);
+            new CompleteStudentProfileDto { StudentNumber = "S100", Department = "Math", AcademicYear = "2026" });
 
         Assert.True(completed.Succeeded);
         Assert.Equal("S100", completed.Value!.StudentNumber);
@@ -177,7 +174,6 @@ public sealed class StudentProfileServiceTests
         Assert.Equal("StudentProfile", audit.EntityName);
         Assert.Equal(profile.Id.ToString(), audit.EntityId);
         Assert.Equal(first.Id, audit.UserId);
-        Assert.Equal(ClientIp, audit.IpAddress);
         Assert.Equal("Academic profile completed.", audit.Description);
         AssertNoSensitiveValue(audit, "S100", "CS", "2026/27", "L3");
     }
@@ -194,8 +190,7 @@ public sealed class StudentProfileServiceTests
             new CompleteStudentProfileDto
             {
                 StudentNumber = "S99", Department = "CS", AcademicYear = "2026"
-            },
-            ClientIp));
+            }));
 
         Assert.Empty(await fixture.Db.StudentProfiles.AsNoTracking().ToListAsync());
         Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
@@ -208,7 +203,7 @@ public sealed class StudentProfileServiceTests
         var user = await fixture.CreateStudentAsync();
 
         var result = await fixture.Service.ChangeOwnPasswordAsync(user.Id,
-            new ChangeStudentPasswordDto { CurrentPassword = "CurrentPass1!", NewPassword = "NewPass2!", ConfirmPassword = "NewPass2!" }, ClientIp);
+            new ChangeStudentPasswordDto { CurrentPassword = "CurrentPass1!", NewPassword = "NewPass2!", ConfirmPassword = "NewPass2!" });
 
         Assert.True(result.Succeeded);
         Assert.True((await fixture.Users.CheckPasswordAsync(user, "NewPass2!")));
@@ -219,7 +214,6 @@ public sealed class StudentProfileServiceTests
         Assert.Equal("ApplicationUser", audit.EntityName);
         Assert.Equal(user.Id, audit.EntityId);
         Assert.Equal(user.Id, audit.UserId);
-        Assert.Equal(ClientIp, audit.IpAddress);
         Assert.Equal("Password changed successfully.", audit.Description);
         AssertNoSensitiveValue(audit, "CurrentPass1!", "NewPass2!");
     }
@@ -231,7 +225,7 @@ public sealed class StudentProfileServiceTests
         var user = await fixture.CreateStudentAsync();
 
         var result = await fixture.Service.ChangeOwnPasswordAsync(user.Id,
-            new ChangeStudentPasswordDto { CurrentPassword = "WrongPass1!", NewPassword = "NewPass2!", ConfirmPassword = "NewPass2!" }, ClientIp);
+            new ChangeStudentPasswordDto { CurrentPassword = "WrongPass1!", NewPassword = "NewPass2!", ConfirmPassword = "NewPass2!" });
 
         Assert.Equal(ProfileOperationError.InvalidRequest, result.Error);
         Assert.Equal("current_password_incorrect", result.ErrorCode);
@@ -247,7 +241,7 @@ public sealed class StudentProfileServiceTests
         var user = await fixture.CreateStudentAsync();
 
         var result = await fixture.Service.ChangeOwnPasswordAsync(user.Id,
-            new ChangeStudentPasswordDto { CurrentPassword = " ", NewPassword = "NewPass2!", ConfirmPassword = "NewPass2!" }, ClientIp);
+            new ChangeStudentPasswordDto { CurrentPassword = " ", NewPassword = "NewPass2!", ConfirmPassword = "NewPass2!" });
 
         Assert.Equal(ProfileOperationError.InvalidRequest, result.Error);
         Assert.Equal("current_password_required", result.ErrorCode);
@@ -263,7 +257,7 @@ public sealed class StudentProfileServiceTests
         var user = await fixture.CreateStudentAsync();
 
         var result = await fixture.Service.ChangeOwnPasswordAsync(user.Id,
-            new ChangeStudentPasswordDto { CurrentPassword = "CurrentPass1!", NewPassword = "weak", ConfirmPassword = "weak" }, ClientIp);
+            new ChangeStudentPasswordDto { CurrentPassword = "CurrentPass1!", NewPassword = "weak", ConfirmPassword = "weak" });
 
         Assert.Equal(ProfileOperationError.InvalidRequest, result.Error);
         Assert.Equal("password_policy_failed", result.ErrorCode);
@@ -285,8 +279,7 @@ public sealed class StudentProfileServiceTests
             new ChangeStudentPasswordDto
             {
                 CurrentPassword = "CurrentPass1!", NewPassword = "NewPass2!", ConfirmPassword = "NewPass2!"
-            },
-            ClientIp));
+            }));
 
         fixture.Db.ChangeTracker.Clear();
         var stored = await fixture.Users.FindByIdAsync(user.Id);
@@ -304,7 +297,7 @@ public sealed class StudentProfileServiceTests
         var user = await fixture.CreateStudentAsync(withPassword: false, confirmed: true);
 
         var result = await fixture.Service.ChangeOwnPasswordAsync(user.Id,
-            new ChangeStudentPasswordDto { NewPassword = "NewPass2!", ConfirmPassword = "NewPass2!" }, ClientIp);
+            new ChangeStudentPasswordDto { NewPassword = "NewPass2!", ConfirmPassword = "NewPass2!" });
 
         Assert.True(result.Succeeded);
         Assert.True(await fixture.Users.CheckPasswordAsync(user, "NewPass2!"));
@@ -318,7 +311,7 @@ public sealed class StudentProfileServiceTests
         var user = await fixture.CreateStudentAsync(withPassword: false, confirmed: false);
 
         var result = await fixture.Service.ChangeOwnPasswordAsync(user.Id,
-            new ChangeStudentPasswordDto { NewPassword = "NewPass2!", ConfirmPassword = "NewPass2!" }, ClientIp);
+            new ChangeStudentPasswordDto { NewPassword = "NewPass2!", ConfirmPassword = "NewPass2!" });
 
         Assert.Equal(ProfileOperationError.Forbidden, result.Error);
         Assert.Equal("email_not_confirmed", result.ErrorCode);
@@ -331,7 +324,7 @@ public sealed class StudentProfileServiceTests
         await using var fixture = await Fixture.CreateAsync();
         var user = await fixture.CreateStudentAsync();
 
-        var requested = await fixture.Service.RequestEmailChangeAsync(user.Id, "new@example.com", ClientIp);
+        var requested = await fixture.Service.RequestEmailChangeAsync(user.Id, "new@example.com");
         Assert.True(requested.Succeeded);
         Assert.Equal("student@example.com", (await fixture.Users.FindByIdAsync(user.Id))!.Email);
         Assert.Equal("new@example.com", fixture.Email.LastRecipient);
@@ -340,7 +333,7 @@ public sealed class StudentProfileServiceTests
         var query = QueryHelpers.ParseQuery(new Uri(url).Query);
         var token = query["token"].ToString();
         var confirmed = await fixture.Service.ConfirmEmailChangeAsync(
-            query["userId"]!, query["newEmail"]!, token, ClientIp);
+            query["userId"]!, query["newEmail"]!, token);
 
         Assert.True(confirmed.Succeeded);
         var updated = await fixture.Users.FindByIdAsync(user.Id);
@@ -355,8 +348,7 @@ public sealed class StudentProfileServiceTests
             Assert.Equal(user.Id, audit.UserId);
             Assert.Equal("ApplicationUser", audit.EntityName);
             Assert.Equal(user.Id, audit.EntityId);
-            Assert.Equal(ClientIp, audit.IpAddress);
-            Assert.InRange(audit.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
+                Assert.InRange(audit.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
             AssertNoSensitiveValue(audit, "new@example.com", token, "Test", "Student");
         });
 
@@ -373,11 +365,11 @@ public sealed class StudentProfileServiceTests
         var first = await fixture.CreateStudentAsync();
         await fixture.CreateStudentAsync("taken@example.com");
 
-        var duplicate = await fixture.Service.RequestEmailChangeAsync(first.Id, "taken@example.com", ClientIp);
+        var duplicate = await fixture.Service.RequestEmailChangeAsync(first.Id, "taken@example.com");
         Assert.Equal(ProfileOperationError.Conflict, duplicate.Error);
 
         fixture.Email.ThrowSmtpException = true;
-        var mailFailure = await fixture.Service.RequestEmailChangeAsync(first.Id, "another@example.com", ClientIp);
+        var mailFailure = await fixture.Service.RequestEmailChangeAsync(first.Id, "another@example.com");
         Assert.Equal(ProfileOperationError.ServiceUnavailable, mailFailure.Error);
         Assert.Equal("email_service_unavailable", mailFailure.ErrorCode);
 
@@ -390,7 +382,7 @@ public sealed class StudentProfileServiceTests
         await using var fixture = await Fixture.CreateAsync();
         var user = await fixture.CreateStudentAsync();
 
-        var result = await fixture.Service.RequestEmailChangeAsync(user.Id, " STUDENT@EXAMPLE.COM ", ClientIp);
+        var result = await fixture.Service.RequestEmailChangeAsync(user.Id, " STUDENT@EXAMPLE.COM ");
 
         Assert.True(result.Succeeded);
         Assert.False(result.Value);
@@ -405,7 +397,7 @@ public sealed class StudentProfileServiceTests
         var user = await fixture.CreateStudentAsync();
         await FailAuditInsertAsync(fixture.Db, "EmailChangeRequested");
 
-        var result = await fixture.Service.RequestEmailChangeAsync(user.Id, "new@example.com", ClientIp);
+        var result = await fixture.Service.RequestEmailChangeAsync(user.Id, "new@example.com");
 
         Assert.True(result.Succeeded);
         Assert.Equal("new@example.com", fixture.Email.LastRecipient);
@@ -419,7 +411,7 @@ public sealed class StudentProfileServiceTests
         var user = await fixture.CreateStudentAsync();
 
         var result = await fixture.Service.ConfirmEmailChangeAsync(
-            user.Id, "new@example.com", "invalid-token", ClientIp);
+            user.Id, "new@example.com", "invalid-token");
 
         Assert.Equal(ProfileOperationError.InvalidRequest, result.Error);
         Assert.Equal("email_change_token_invalid_or_expired", result.ErrorCode);
@@ -436,7 +428,7 @@ public sealed class StudentProfileServiceTests
         var token = await fixture.Users.GenerateChangeEmailTokenAsync(user, "taken@example.com");
 
         var result = await fixture.Service.ConfirmEmailChangeAsync(
-            user.Id, "taken@example.com", token, ClientIp);
+            user.Id, "taken@example.com", token);
 
         Assert.Equal(ProfileOperationError.Conflict, result.Error);
         Assert.Equal("email_already_in_use", result.ErrorCode);
@@ -452,7 +444,7 @@ public sealed class StudentProfileServiceTests
         var forged = await fixture.CreateStudentAsync("forged@example.com");
 
         var result = await fixture.Service.ConfirmEmailChangeAsync(
-            forged.Id, "new@example.com", "invalid-token", ClientIp);
+            forged.Id, "new@example.com", "invalid-token");
 
         Assert.Equal(ProfileOperationError.InvalidRequest, result.Error);
         Assert.Equal("forged@example.com", (await fixture.Users.FindByIdAsync(forged.Id))!.Email);
@@ -465,14 +457,14 @@ public sealed class StudentProfileServiceTests
     {
         await using var fixture = await Fixture.CreateAsync();
         var user = await fixture.CreateStudentAsync();
-        await fixture.Service.RequestEmailChangeAsync(user.Id, "new@example.com", ClientIp);
+        await fixture.Service.RequestEmailChangeAsync(user.Id, "new@example.com");
 
         var url = WebUtility.HtmlDecode(Regex.Match(fixture.Email.LastBody!, "href=\"([^\"]+)\"").Groups[1].Value);
         var token = QueryHelpers.ParseQuery(new Uri(url).Query)["token"].ToString();
         await FailAuditInsertAsync(fixture.Db, "EmailChanged");
 
         await Assert.ThrowsAsync<DbUpdateException>(() => fixture.Service.ConfirmEmailChangeAsync(
-            user.Id, "new@example.com", token, ClientIp));
+            user.Id, "new@example.com", token));
 
         fixture.Db.ChangeTracker.Clear();
         var stored = await fixture.Users.FindByIdAsync(user.Id);
@@ -494,7 +486,7 @@ public sealed class StudentProfileServiceTests
     {
         var fields = new[]
         {
-            audit.UserId, audit.IpAddress, audit.Action,
+            audit.UserId, audit.Action,
             audit.Description, audit.EntityName, audit.EntityId
         };
 

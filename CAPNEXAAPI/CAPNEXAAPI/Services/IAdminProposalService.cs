@@ -27,6 +27,5 @@ public interface IAdminProposalService
     Task<AdminProposalResult<AdminProposalDetailDto>> ReviewProposalAsync(
         string adminUserId,
         int projectId,
-        ReviewProjectProposalDto request,
-        string? ipAddress);
+        ReviewProjectProposalDto request);
 }

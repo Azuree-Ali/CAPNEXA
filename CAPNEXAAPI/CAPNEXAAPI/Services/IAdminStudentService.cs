@@ -25,6 +25,5 @@ public interface IAdminStudentService
     Task<AdminStudentResult<AdminStudentStatusDto>> UpdateStatusAsync(
         string adminUserId,
         string userId,
-        bool? isActive,
-        string? ipAddress);
+        bool? isActive);
 }

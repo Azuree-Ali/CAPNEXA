@@ -13,7 +13,6 @@ namespace CAPNEXAAPI.Tests;
 
 public sealed class ProjectProposalServiceTests
 {
-    private const string ClientIp = "10.0.0.9";
 
     [Fact]
     public async Task Create_WritesAuditWithGeneratedProjectId()
@@ -25,8 +24,7 @@ public sealed class ProjectProposalServiceTests
 
         var result = await fixture.Service.CreateAsync(
             userId,
-            new CreateProjectProposalDto { Title = title, Description = description },
-            ClientIp);
+            new CreateProjectProposalDto { Title = title, Description = description });
 
         Assert.True(result.Succeeded);
         var projectId = result.Value!.ProjectId;
@@ -38,7 +36,6 @@ public sealed class ProjectProposalServiceTests
         Assert.Equal("Project", audit.EntityName);
         Assert.Equal(projectId.ToString(), audit.EntityId);
         Assert.Equal(userId, audit.UserId);
-        Assert.Equal(ClientIp, audit.IpAddress);
         Assert.Equal("Project proposal draft created.", audit.Description);
         Assert.InRange(audit.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
         AssertNoSensitiveValue(audit, title, description, "creator@example.test");
@@ -51,13 +48,11 @@ public sealed class ProjectProposalServiceTests
         var leader = await fixture.CreateStudentAsync("duplicate@example.test");
         await fixture.Service.CreateAsync(
             leader,
-            new CreateProjectProposalDto { Title = "First Draft", Description = "First draft description." },
-            ClientIp);
+            new CreateProjectProposalDto { Title = "First Draft", Description = "First draft description." });
 
         var duplicate = await fixture.Service.CreateAsync(
             leader,
-            new CreateProjectProposalDto { Title = "Second Draft", Description = "Second draft description." },
-            ClientIp);
+            new CreateProjectProposalDto { Title = "Second Draft", Description = "Second draft description." });
 
         Assert.Equal(ProjectProposalError.ActiveProposalExists, duplicate.Error);
         Assert.Single(await AuditsAsync(fixture.Db, "ProjectProposalCreated"));
@@ -71,8 +66,7 @@ public sealed class ProjectProposalServiceTests
 
         var result = await fixture.Service.CreateAsync(
             userId,
-            new CreateProjectProposalDto { Title = "No Team", Description = "No team proposal description." },
-            ClientIp);
+            new CreateProjectProposalDto { Title = "No Team", Description = "No team proposal description." });
 
         Assert.Equal(ProjectProposalError.TeamRequired, result.Error);
         Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
@@ -88,12 +82,10 @@ public sealed class ProjectProposalServiceTests
 
         var incompleteResult = await fixture.Service.CreateAsync(
             incomplete,
-            new CreateProjectProposalDto { Title = "Incomplete", Description = "Incomplete profile description." },
-            ClientIp);
+            new CreateProjectProposalDto { Title = "Incomplete", Description = "Incomplete profile description." });
         var disabledResult = await fixture.Service.CreateAsync(
             disabled,
-            new CreateProjectProposalDto { Title = "Disabled", Description = "Disabled account description." },
-            ClientIp);
+            new CreateProjectProposalDto { Title = "Disabled", Description = "Disabled account description." });
 
         Assert.Equal(ProjectProposalError.ProfileRequired, incompleteResult.Error);
         Assert.Equal(ProjectProposalError.AccountDisabled, disabledResult.Error);
@@ -109,14 +101,12 @@ public sealed class ProjectProposalServiceTests
         const string description = "Secret updated description that must stay out of audit fields.";
         var created = await fixture.Service.CreateAsync(
             leader,
-            new CreateProjectProposalDto { Title = "Original Title", Description = "Original description text." },
-            ClientIp);
+            new CreateProjectProposalDto { Title = "Original Title", Description = "Original description text." });
 
         var updated = await fixture.Service.UpdateAsync(
             leader,
             created.Value!.ProjectId,
-            new CreateProjectProposalDto { Title = $"  {title}  ", Description = $" {description} " },
-            ClientIp);
+            new CreateProjectProposalDto { Title = $"  {title}  ", Description = $" {description} " });
 
         Assert.True(updated.Succeeded);
         var audit = Assert.Single(await AuditsAsync(fixture.Db, "ProjectProposalUpdated"));
@@ -124,7 +114,6 @@ public sealed class ProjectProposalServiceTests
         Assert.Equal("Project", audit.EntityName);
         Assert.Equal(created.Value.ProjectId.ToString(), audit.EntityId);
         Assert.Equal(leader, audit.UserId);
-        Assert.Equal(ClientIp, audit.IpAddress);
         Assert.Equal("Project proposal draft updated.", audit.Description);
         Assert.InRange(audit.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
         AssertNoSensitiveValue(audit, title, description, "update@example.test");
@@ -137,14 +126,12 @@ public sealed class ProjectProposalServiceTests
         var leader = await fixture.CreateStudentAsync("no-op@example.test");
         var created = await fixture.Service.CreateAsync(
             leader,
-            new CreateProjectProposalDto { Title = "Same Title", Description = "Same description text." },
-            ClientIp);
+            new CreateProjectProposalDto { Title = "Same Title", Description = "Same description text." });
 
         var result = await fixture.Service.UpdateAsync(
             leader,
             created.Value!.ProjectId,
-            new CreateProjectProposalDto { Title = "  Same Title  ", Description = " Same description text. " },
-            ClientIp);
+            new CreateProjectProposalDto { Title = "  Same Title  ", Description = " Same description text. " });
 
         Assert.True(result.Succeeded);
         Assert.Equal("Same Title", result.Value!.Title);
@@ -159,8 +146,7 @@ public sealed class ProjectProposalServiceTests
         var leader = await fixture.CreateStudentAsync("update-fail@example.test");
         var created = await fixture.Service.CreateAsync(
             leader,
-            new CreateProjectProposalDto { Title = "Draft Title", Description = "Draft description text." },
-            ClientIp);
+            new CreateProjectProposalDto { Title = "Draft Title", Description = "Draft description text." });
         var projectId = created.Value!.ProjectId;
         var project = await fixture.Db.Projects.SingleAsync(item => item.Id == projectId);
         project.Status = ProjectStatuses.PendingReview;
@@ -169,13 +155,11 @@ public sealed class ProjectProposalServiceTests
         var missing = await fixture.Service.UpdateAsync(
             leader,
             999999,
-            new CreateProjectProposalDto { Title = "Missing", Description = "Missing proposal description." },
-            ClientIp);
+            new CreateProjectProposalDto { Title = "Missing", Description = "Missing proposal description." });
         var notEditable = await fixture.Service.UpdateAsync(
             leader,
             projectId,
-            new CreateProjectProposalDto { Title = "Changed", Description = "Changed proposal description." },
-            ClientIp);
+            new CreateProjectProposalDto { Title = "Changed", Description = "Changed proposal description." });
 
         Assert.Equal(ProjectProposalError.ProposalNotFound, missing.Error);
         Assert.Equal(ProjectProposalError.ProposalNotEditable, notEditable.Error);
@@ -191,10 +175,9 @@ public sealed class ProjectProposalServiceTests
         const string description = "Secret submit description that must stay out of audit fields.";
         var created = await fixture.Service.CreateAsync(
             leader,
-            new CreateProjectProposalDto { Title = title, Description = description },
-            ClientIp);
+            new CreateProjectProposalDto { Title = title, Description = description });
 
-        var submitted = await fixture.Service.SubmitAsync(leader, created.Value!.ProjectId, ClientIp);
+        var submitted = await fixture.Service.SubmitAsync(leader, created.Value!.ProjectId);
 
         Assert.True(submitted.Succeeded);
         var stored = await fixture.Db.Projects.AsNoTracking()
@@ -206,7 +189,6 @@ public sealed class ProjectProposalServiceTests
         Assert.Equal("Project", audit.EntityName);
         Assert.Equal(created.Value.ProjectId.ToString(), audit.EntityId);
         Assert.Equal(leader, audit.UserId);
-        Assert.Equal(ClientIp, audit.IpAddress);
         Assert.Equal("Project proposal submitted for review.", audit.Description);
         Assert.InRange(audit.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
         AssertNoSensitiveValue(audit, title, description, "submit@example.test");
@@ -219,8 +201,7 @@ public sealed class ProjectProposalServiceTests
         var leader = await fixture.CreateStudentAsync("submit-fail@example.test");
         var created = await fixture.Service.CreateAsync(
             leader,
-            new CreateProjectProposalDto { Title = "Draft", Description = "Draft description text." },
-            ClientIp);
+            new CreateProjectProposalDto { Title = "Draft", Description = "Draft description text." });
         var projectId = created.Value!.ProjectId;
         var leaderProfileId = await fixture.Db.StudentProfiles.AsNoTracking()
             .Where(profile => profile.UserId == leader)
@@ -236,9 +217,9 @@ public sealed class ProjectProposalServiceTests
         notReady.Description = string.Empty;
         await fixture.Db.SaveChangesAsync();
 
-        var notLeader = await fixture.Service.SubmitAsync(member, projectId, ClientIp);
-        var missing = await fixture.Service.SubmitAsync(leader, 999999, ClientIp);
-        var notEditable = await fixture.Service.SubmitAsync(leader, projectId, ClientIp);
+        var notLeader = await fixture.Service.SubmitAsync(member, projectId);
+        var missing = await fixture.Service.SubmitAsync(leader, 999999);
+        var notEditable = await fixture.Service.SubmitAsync(leader, projectId);
 
         Assert.Equal(ProjectProposalError.NotTeamLeader, notLeader.Error);
         Assert.Equal(ProjectProposalError.ProposalNotFound, missing.Error);
@@ -259,8 +240,7 @@ public sealed class ProjectProposalServiceTests
 
         await Assert.ThrowsAsync<DbUpdateException>(() => fixture.Service.CreateAsync(
             leader,
-            new CreateProjectProposalDto { Title = "Atomic Draft", Description = "Atomic draft description." },
-            ClientIp));
+            new CreateProjectProposalDto { Title = "Atomic Draft", Description = "Atomic draft description." }));
 
         fixture.Db.ChangeTracker.Clear();
         Assert.Empty(await fixture.Db.Projects.AsNoTracking().ToListAsync());
@@ -276,7 +256,7 @@ public sealed class ProjectProposalServiceTests
     {
         var fields = new[]
         {
-            audit.UserId, audit.IpAddress, audit.Action,
+            audit.UserId, audit.Action,
             audit.Description, audit.EntityName, audit.EntityId
         };
 

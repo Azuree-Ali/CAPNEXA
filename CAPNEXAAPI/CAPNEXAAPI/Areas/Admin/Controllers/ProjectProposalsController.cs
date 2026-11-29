@@ -35,8 +35,7 @@ public sealed class ProjectProposalsController : ControllerBase
         => ToResponse(await _proposals.ReviewProposalAsync(
             GetUserId(),
             projectId,
-            request,
-            HttpContext?.Connection?.RemoteIpAddress?.ToString()));
+            request));
 
     private string GetUserId()
         => User?.FindFirstValue(ClaimTypes.NameIdentifier)

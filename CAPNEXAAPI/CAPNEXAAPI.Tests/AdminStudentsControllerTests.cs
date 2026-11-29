@@ -1,4 +1,3 @@
-using System.Net;
 using System.Reflection;
 using System.Security.Claims;
 using CAPNEXAAPI.Areas.Admin.Controllers;
@@ -109,7 +108,7 @@ public sealed class AdminStudentsControllerTests
     }
 
     [Fact]
-    public async Task UpdateStatus_PassesAdminClaimsAndClientIpToService()
+    public async Task UpdateStatus_PassesAdminClaimsAndPayloadToService()
     {
         var admin = new FakeAdminStudentService
         {
@@ -125,8 +124,6 @@ public sealed class AdminStudentsControllerTests
                     [new Claim(ClaimTypes.NameIdentifier, "admin-actor")], "Test"))
             }
         };
-        controller.HttpContext.Connection.RemoteIpAddress = IPAddress.Parse("10.1.2.3");
-
         await controller.UpdateStudentStatus(
             "student-42", new UpdateStudentStatusDto { IsActive = false });
 
@@ -134,7 +131,6 @@ public sealed class AdminStudentsControllerTests
         Assert.Equal("student-42", admin.LastStatus.Value.UserId);
         Assert.Equal((bool?)false, admin.LastStatus.Value.IsActive);
         Assert.Equal("admin-actor", admin.LastStatus.Value.AdminUserId);
-        Assert.Equal("10.1.2.3", admin.LastStatus.Value.IpAddress);
     }
 
     [Fact]
@@ -156,7 +152,6 @@ public sealed class AdminStudentsControllerTests
 
         Assert.NotNull(admin.LastStatus);
         Assert.Equal("admin-sub-actor", admin.LastStatus.Value.AdminUserId);
-        Assert.Null(admin.LastStatus.Value.IpAddress);
     }
 
     [Fact]
@@ -298,7 +293,7 @@ public sealed class AdminStudentsControllerTests
         public AdminStudentResult<AdminStudentStatusDto> StatusResult { get; init; }
             = new(new AdminStudentStatusDto());
         public AdminStudentQueryDto? LastQuery { get; private set; }
-        public (string UserId, bool? IsActive, string AdminUserId, string? IpAddress)? LastStatus
+        public (string UserId, bool? IsActive, string AdminUserId)? LastStatus
         {
             get;
             private set;
@@ -313,10 +308,9 @@ public sealed class AdminStudentsControllerTests
         public Task<AdminStudentResult<AdminStudentStatusDto>> UpdateStatusAsync(
             string adminUserId,
             string userId,
-            bool? isActive,
-            string? ipAddress)
+            bool? isActive)
         {
-            LastStatus = (userId, isActive, adminUserId, ipAddress);
+            LastStatus = (userId, isActive, adminUserId);
             return Task.FromResult(StatusResult);
         }
     }
@@ -331,23 +325,23 @@ public sealed class AdminStudentsControllerTests
             => throw new NotSupportedException();
 
         public Task<ProfileOperationResult<StudentProfileDto>> UpdateOwnProfileAsync(
-            string userId, UpdateStudentProfileDto request, string? ipAddress)
+            string userId, UpdateStudentProfileDto request)
             => throw new NotSupportedException();
 
         public Task<ProfileOperationResult<bool>> ChangeOwnPasswordAsync(
-            string userId, ChangeStudentPasswordDto request, string? ipAddress)
+            string userId, ChangeStudentPasswordDto request)
             => throw new NotSupportedException();
 
         public Task<ProfileOperationResult<StudentProfileDto>> CompleteOwnProfileAsync(
-            string userId, CompleteStudentProfileDto request, string? ipAddress)
+            string userId, CompleteStudentProfileDto request)
             => throw new NotSupportedException();
 
         public Task<ProfileOperationResult<bool>> RequestEmailChangeAsync(
-            string userId, string newEmail, string? ipAddress)
+            string userId, string newEmail)
             => throw new NotSupportedException();
 
         public Task<ProfileOperationResult<bool>> ConfirmEmailChangeAsync(
-            string userId, string newEmail, string token, string? ipAddress)
+            string userId, string newEmail, string token)
             => throw new NotSupportedException();
 
         public Task<ProfileOperationResult<StudentProfileDto>> GetStudentProfileForAdminAsync(string userId)

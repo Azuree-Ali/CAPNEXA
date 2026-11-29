@@ -24,10 +24,10 @@ public sealed record ProfileOperationResult<T>(
 public interface IStudentProfileService
 {
     Task<ProfileOperationResult<StudentProfileDto>> GetOwnProfileAsync(string userId);
-    Task<ProfileOperationResult<StudentProfileDto>> UpdateOwnProfileAsync(string userId, UpdateStudentProfileDto request, string? ipAddress);
-    Task<ProfileOperationResult<bool>> ChangeOwnPasswordAsync(string userId, ChangeStudentPasswordDto request, string? ipAddress);
-    Task<ProfileOperationResult<StudentProfileDto>> CompleteOwnProfileAsync(string userId, CompleteStudentProfileDto request, string? ipAddress);
-    Task<ProfileOperationResult<bool>> RequestEmailChangeAsync(string userId, string newEmail, string? ipAddress);
-    Task<ProfileOperationResult<bool>> ConfirmEmailChangeAsync(string userId, string newEmail, string token, string? ipAddress);
+    Task<ProfileOperationResult<StudentProfileDto>> UpdateOwnProfileAsync(string userId, UpdateStudentProfileDto request);
+    Task<ProfileOperationResult<bool>> ChangeOwnPasswordAsync(string userId, ChangeStudentPasswordDto request);
+    Task<ProfileOperationResult<StudentProfileDto>> CompleteOwnProfileAsync(string userId, CompleteStudentProfileDto request);
+    Task<ProfileOperationResult<bool>> RequestEmailChangeAsync(string userId, string newEmail);
+    Task<ProfileOperationResult<bool>> ConfirmEmailChangeAsync(string userId, string newEmail, string token);
     Task<ProfileOperationResult<StudentProfileDto>> GetStudentProfileForAdminAsync(string userId);
 }

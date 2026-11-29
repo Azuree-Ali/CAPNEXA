@@ -12,7 +12,6 @@ namespace CAPNEXAAPI.Tests;
 
 public sealed class TeamServiceTests
 {
-    private const string ClientIp = "10.0.0.8";
 
     [Fact]
     public async Task Create_AddsCreatorAsLeaderAndSetsFiveMemberLimit()
@@ -20,7 +19,7 @@ public sealed class TeamServiceTests
         await using var fixture = await Fixture.CreateAsync();
         var userId = await fixture.CreateStudentAsync("1");
 
-        var result = await fixture.Service.CreateAsync(userId, "Team One", ClientIp);
+        var result = await fixture.Service.CreateAsync(userId, "Team One");
 
         Assert.True(result.Succeeded);
         Assert.Equal(5, result.Value!.MaxMembers);
@@ -33,18 +32,18 @@ public sealed class TeamServiceTests
     {
         await using var fixture = await Fixture.CreateAsync();
         var owner = await fixture.CreateStudentAsync("1");
-        var team = await fixture.Service.CreateAsync(owner, "Team One", ClientIp);
+        var team = await fixture.Service.CreateAsync(owner, "Team One");
 
         for (var i = 2; i <= 5; i++)
         {
             var userId = await fixture.CreateStudentAsync(i.ToString());
-            var joined = await fixture.Service.JoinAsync(userId, team.Value!.TeamCode, ClientIp);
+            var joined = await fixture.Service.JoinAsync(userId, team.Value!.TeamCode);
             Assert.True(joined.Succeeded);
         }
 
         var sixth = await fixture.CreateStudentAsync("6");
-        var fullResult = await fixture.Service.JoinAsync(sixth, team.Value!.TeamCode, ClientIp);
-        var alreadyMemberResult = await fixture.Service.JoinAsync(owner, team.Value.TeamCode, ClientIp);
+        var fullResult = await fixture.Service.JoinAsync(sixth, team.Value!.TeamCode);
+        var alreadyMemberResult = await fixture.Service.JoinAsync(owner, team.Value.TeamCode);
 
         Assert.Equal(TeamError.TeamFull, fullResult.Error);
         Assert.Equal(TeamError.StudentAlreadyInTeam, alreadyMemberResult.Error);
@@ -60,7 +59,7 @@ public sealed class TeamServiceTests
             "audit-leader", firstName: "Qamar", lastName: "Zavad");
 
         var result = await fixture.Service.CreateAsync(
-            userId, "SecretTeamNameXYZ", ClientIp);
+            userId, "SecretTeamNameXYZ");
 
         Assert.True(result.Succeeded);
         var teamId = result.Value!.TeamId;
@@ -78,7 +77,6 @@ public sealed class TeamServiceTests
         Assert.Equal("Team", audit.EntityName);
         Assert.Equal(teamId.ToString(), audit.EntityId);
         Assert.Equal(userId, audit.UserId);
-        Assert.Equal(ClientIp, audit.IpAddress);
         Assert.Equal("Team created.", audit.Description);
         Assert.InRange(audit.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
         AssertNoSensitiveValue(
@@ -91,10 +89,10 @@ public sealed class TeamServiceTests
     {
         await using var fixture = await Fixture.CreateAsync();
         var leader = await fixture.CreateStudentAsync("join-leader");
-        var team = await fixture.Service.CreateAsync(leader, "PrivateTeamNameABC", ClientIp);
+        var team = await fixture.Service.CreateAsync(leader, "PrivateTeamNameABC");
         var joiner = await fixture.CreateStudentAsync("joiner", firstName: "Nadir", lastName: "Qureshi");
 
-        var result = await fixture.Service.JoinAsync(joiner, team.Value!.TeamCode, ClientIp);
+        var result = await fixture.Service.JoinAsync(joiner, team.Value!.TeamCode);
 
         Assert.True(result.Succeeded);
         var audit = Assert.Single(await fixture.Db.AuditLogs.AsNoTracking()
@@ -104,7 +102,6 @@ public sealed class TeamServiceTests
         Assert.Equal("Team", audit.EntityName);
         Assert.Equal(team.Value.TeamId.ToString(), audit.EntityId);
         Assert.Equal(joiner, audit.UserId);
-        Assert.Equal(ClientIp, audit.IpAddress);
         Assert.Equal("Team joined.", audit.Description);
         Assert.InRange(audit.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
         AssertNoSensitiveValue(
@@ -117,15 +114,15 @@ public sealed class TeamServiceTests
     {
         await using var fixture = await Fixture.CreateAsync();
         var leader = await fixture.CreateStudentAsync("leave-leader");
-        var team = await fixture.Service.CreateAsync(leader, "Leave Team", ClientIp);
+        var team = await fixture.Service.CreateAsync(leader, "Leave Team");
         var member = await fixture.CreateStudentAsync("leave-member");
-        await fixture.Service.JoinAsync(member, team.Value!.TeamCode, ClientIp);
+        await fixture.Service.JoinAsync(member, team.Value!.TeamCode);
         var profileId = await fixture.Db.StudentProfiles.AsNoTracking()
             .Where(profile => profile.UserId == member)
             .Select(profile => profile.Id)
             .SingleAsync();
 
-        var result = await fixture.Service.LeaveAsync(member, ClientIp);
+        var result = await fixture.Service.LeaveAsync(member);
 
         Assert.True(result.Succeeded);
         Assert.False(await fixture.Db.TeamMembers.AsNoTracking()
@@ -137,7 +134,6 @@ public sealed class TeamServiceTests
         Assert.Equal("Team", audit.EntityName);
         Assert.Equal(team.Value.TeamId.ToString(), audit.EntityId);
         Assert.Equal(member, audit.UserId);
-        Assert.Equal(ClientIp, audit.IpAddress);
         Assert.Equal("Team left.", audit.Description);
         Assert.InRange(audit.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
     }
@@ -147,11 +143,11 @@ public sealed class TeamServiceTests
     {
         await using var fixture = await Fixture.CreateAsync();
         var leader = await fixture.CreateStudentAsync("enabled-leader");
-        var team = await fixture.Service.CreateAsync(leader, "Enabled Team", ClientIp);
+        var team = await fixture.Service.CreateAsync(leader, "Enabled Team");
         var disabled = await fixture.CreateStudentAsync("disabled", active: false);
 
-        var created = await fixture.Service.CreateAsync(disabled, "Disabled Team", ClientIp);
-        var joined = await fixture.Service.JoinAsync(disabled, team.Value!.TeamCode, ClientIp);
+        var created = await fixture.Service.CreateAsync(disabled, "Disabled Team");
+        var joined = await fixture.Service.JoinAsync(disabled, team.Value!.TeamCode);
 
         Assert.Equal(TeamError.AccountDisabled, created.Error);
         Assert.Equal(TeamError.AccountDisabled, joined.Error);
@@ -165,11 +161,11 @@ public sealed class TeamServiceTests
     {
         await using var fixture = await Fixture.CreateAsync();
         var leader = await fixture.CreateStudentAsync("leave-leader-fail");
-        await fixture.Service.CreateAsync(leader, "Leader Team", ClientIp);
+        await fixture.Service.CreateAsync(leader, "Leader Team");
         var nonMember = await fixture.CreateStudentAsync("non-member");
 
-        var leaderLeave = await fixture.Service.LeaveAsync(leader, ClientIp);
-        var nonMemberLeave = await fixture.Service.LeaveAsync(nonMember, ClientIp);
+        var leaderLeave = await fixture.Service.LeaveAsync(leader);
+        var nonMemberLeave = await fixture.Service.LeaveAsync(nonMember);
 
         Assert.Equal(TeamError.NotTeamLeader, leaderLeave.Error);
         Assert.Equal(TeamError.TeamNotFound, nonMemberLeave.Error);
@@ -190,7 +186,7 @@ public sealed class TeamServiceTests
             "BEGIN SELECT RAISE(ABORT, 'audit insert failed'); END;");
 
         await Assert.ThrowsAsync<DbUpdateException>(() => fixture.Service.CreateAsync(
-            userId, "Atomic Team", ClientIp));
+            userId, "Atomic Team"));
 
         fixture.Db.ChangeTracker.Clear();
         Assert.Empty(await fixture.Db.Teams.AsNoTracking().ToListAsync());
@@ -204,7 +200,7 @@ public sealed class TeamServiceTests
         await using var fixture = await Fixture.CreateAsync();
         var userId = await fixture.CreateStudentAsync("1", completeProfile: false);
 
-        var result = await fixture.Service.CreateAsync(userId, "Team One", ClientIp);
+        var result = await fixture.Service.CreateAsync(userId, "Team One");
 
         Assert.Equal(TeamError.ProfileRequired, result.Error);
         Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
@@ -214,7 +210,7 @@ public sealed class TeamServiceTests
     {
         var fields = new[]
         {
-            audit.UserId, audit.IpAddress, audit.Action,
+            audit.UserId, audit.Action,
             audit.Description, audit.EntityName, audit.EntityId
         };
 

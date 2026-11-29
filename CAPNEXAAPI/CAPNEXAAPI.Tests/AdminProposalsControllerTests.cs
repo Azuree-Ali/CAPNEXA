@@ -1,4 +1,3 @@
-using System.Net;
 using System.Reflection;
 using System.Security.Claims;
 using System.Text.Json;
@@ -128,7 +127,7 @@ public sealed class AdminProposalsControllerTests
     }
 
     [Fact]
-    public async Task ReviewProposal_ReturnsOkAndPassesAdminIdProjectBodyAndIp()
+    public async Task ReviewProposal_ReturnsOkAndPassesAdminIdProjectAndBody()
     {
         var value = new AdminProposalDetailDto { ProjectId = 7, Status = "Approved" };
         var service = new FakeAdminProposalService
@@ -150,7 +149,6 @@ public sealed class AdminProposalsControllerTests
         Assert.Equal("admin-1", service.LastReview.Value.AdminUserId);
         Assert.Equal(7, service.LastReview.Value.ProjectId);
         Assert.Same(request, service.LastReview.Value.Request);
-        Assert.Equal("10.0.0.7", service.LastReview.Value.IpAddress);
     }
 
     [Fact]
@@ -265,8 +263,6 @@ public sealed class AdminProposalsControllerTests
             User = new ClaimsPrincipal(new ClaimsIdentity(
                 [new Claim(ClaimTypes.NameIdentifier, "admin-1")], "test"))
         };
-        context.Connection.RemoteIpAddress = IPAddress.Parse("10.0.0.7");
-
         return new ProjectProposalsController(service)
         {
             ControllerContext = new ControllerContext { HttpContext = context }
@@ -286,7 +282,7 @@ public sealed class AdminProposalsControllerTests
             = new(new AdminProposalDetailDto());
         public AdminProposalQueryDto? LastQuery { get; private set; }
         public int? LastDetailProjectId { get; private set; }
-        public (string AdminUserId, int ProjectId, ReviewProjectProposalDto Request, string? IpAddress)?
+        public (string AdminUserId, int ProjectId, ReviewProjectProposalDto Request)?
             LastReview { get; private set; }
 
         public Task<AdminProposalResult<AdminProposalListDto>> GetProposalsAsync(
@@ -305,10 +301,9 @@ public sealed class AdminProposalsControllerTests
         public Task<AdminProposalResult<AdminProposalDetailDto>> ReviewProposalAsync(
             string adminUserId,
             int projectId,
-            ReviewProjectProposalDto request,
-            string? ipAddress)
+            ReviewProjectProposalDto request)
         {
-            LastReview = (adminUserId, projectId, request, ipAddress);
+            LastReview = (adminUserId, projectId, request);
             return Task.FromResult(ReviewResult);
         }
     }

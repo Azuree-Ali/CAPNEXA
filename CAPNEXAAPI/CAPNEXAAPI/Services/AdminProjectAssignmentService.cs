@@ -102,8 +102,7 @@ public sealed class AdminProjectAssignmentService : IAdminProjectAssignmentServi
         AssignSupervisorAsync(
             string adminUserId,
             int projectId,
-            AssignSupervisorDto? request,
-            string? ipAddress)
+            AssignSupervisorDto? request)
     {
         var project = await _projects.GetOneAsync(
             item => item.Id == projectId,
@@ -158,7 +157,6 @@ public sealed class AdminProjectAssignmentService : IAdminProjectAssignmentServi
         await _auditLogs.CreateAsync(new AuditLog
         {
             UserId = adminUserId,
-            IpAddress = ipAddress,
             Action = isReassignment ? "SupervisorReassigned" : "SupervisorAssigned",
             EntityName = "Project",
             EntityId = projectId.ToString(),

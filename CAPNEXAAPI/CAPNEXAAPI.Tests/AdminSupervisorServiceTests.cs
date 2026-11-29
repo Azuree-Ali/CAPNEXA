@@ -266,8 +266,7 @@ public sealed class AdminSupervisorServiceTests
         var result = await fixture.SupervisorService.UpdateMaxProjectsAsync(
             admin.Id,
             supervisor.Id,
-            new UpdateSupervisorCapacityDto { MaxProjects = 3 },
-            "10.1.2.3");
+            new UpdateSupervisorCapacityDto { MaxProjects = 3 });
 
         Assert.True(result.Succeeded);
         Assert.Equal(3, result.Value!.MaxProjects);
@@ -300,7 +299,6 @@ public sealed class AdminSupervisorServiceTests
         Assert.Equal("SupervisorProfile", log.EntityName);
         Assert.Equal(supervisor.Id.ToString(), log.EntityId);
         Assert.Equal(admin.Id, log.UserId);
-        Assert.Equal("10.1.2.3", log.IpAddress);
         Assert.Equal("Supervisor maximum project capacity updated.", log.Description);
         Assert.InRange(log.CreatedAt, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(1));
     }
@@ -324,8 +322,7 @@ public sealed class AdminSupervisorServiceTests
         var result = await fixture.SupervisorService.UpdateMaxProjectsAsync(
             admin.Id,
             supervisor.Id,
-            new UpdateSupervisorCapacityDto { MaxProjects = 2 },
-            null);
+            new UpdateSupervisorCapacityDto { MaxProjects = 2 });
 
         Assert.True(result.Succeeded);
         Assert.Equal(2, result.Value!.MaxProjects);
@@ -352,8 +349,7 @@ public sealed class AdminSupervisorServiceTests
         var result = await fixture.SupervisorService.UpdateMaxProjectsAsync(
             admin.Id,
             supervisor.Id,
-            new UpdateSupervisorCapacityDto { MaxProjects = 1 },
-            null);
+            new UpdateSupervisorCapacityDto { MaxProjects = 1 });
 
         Assert.Equal(AdminSupervisorError.Conflict, result.Error);
         Assert.Equal("capacity_below_assigned_projects", result.ErrorCode);
@@ -374,8 +370,7 @@ public sealed class AdminSupervisorServiceTests
         var result = await fixture.SupervisorService.UpdateMaxProjectsAsync(
             admin.Id,
             supervisor.Id,
-            new UpdateSupervisorCapacityDto { MaxProjects = 3 },
-            "10.9.9.9");
+            new UpdateSupervisorCapacityDto { MaxProjects = 3 });
 
         Assert.True(result.Succeeded);
         Assert.Equal(3, result.Value!.MaxProjects);
@@ -394,19 +389,17 @@ public sealed class AdminSupervisorServiceTests
             "invalid@example.com", "Iris", "Invalid", 4);
 
         var missing = await fixture.SupervisorService.UpdateMaxProjectsAsync(
-            admin.Id, supervisor.Id, new UpdateSupervisorCapacityDto(), null);
+            admin.Id, supervisor.Id, new UpdateSupervisorCapacityDto());
         var nullBody = await fixture.SupervisorService.UpdateMaxProjectsAsync(
-            admin.Id, supervisor.Id, null, null);
+            admin.Id, supervisor.Id, null);
         var negative = await fixture.SupervisorService.UpdateMaxProjectsAsync(
             admin.Id,
             supervisor.Id,
-            new UpdateSupervisorCapacityDto { MaxProjects = -1 },
-            null);
+            new UpdateSupervisorCapacityDto { MaxProjects = -1 });
         var tooLarge = await fixture.SupervisorService.UpdateMaxProjectsAsync(
             admin.Id,
             supervisor.Id,
-            new UpdateSupervisorCapacityDto { MaxProjects = AdminSupervisorService.MaximumProjects + 1 },
-            null);
+            new UpdateSupervisorCapacityDto { MaxProjects = AdminSupervisorService.MaximumProjects + 1 });
 
         Assert.Equal(AdminSupervisorError.InvalidRequest, missing.Error);
         Assert.Equal("invalid_capacity_payload", missing.ErrorCode);
@@ -429,8 +422,7 @@ public sealed class AdminSupervisorServiceTests
         var result = await fixture.SupervisorService.UpdateMaxProjectsAsync(
             admin.Id,
             999,
-            new UpdateSupervisorCapacityDto { MaxProjects = 2 },
-            null);
+            new UpdateSupervisorCapacityDto { MaxProjects = 2 });
 
         Assert.Equal(AdminSupervisorError.NotFound, result.Error);
         Assert.Equal("supervisor_not_found", result.ErrorCode);
@@ -448,8 +440,7 @@ public sealed class AdminSupervisorServiceTests
         var result = await fixture.SupervisorService.UpdateMaxProjectsAsync(
             admin.Id,
             supervisor.Id,
-            new UpdateSupervisorCapacityDto { MaxProjects = 0 },
-            null);
+            new UpdateSupervisorCapacityDto { MaxProjects = 0 });
 
         Assert.True(result.Succeeded);
         Assert.Equal(0, result.Value!.MaxProjects);
@@ -463,7 +454,6 @@ public sealed class AdminSupervisorServiceTests
         Assert.Equal("SupervisorProfile", log.EntityName);
         Assert.Equal(supervisor.Id.ToString(), log.EntityId);
         Assert.Equal(admin.Id, log.UserId);
-        Assert.Null(log.IpAddress);
         Assert.Equal("Supervisor maximum project capacity updated.", log.Description);
     }
 
@@ -483,8 +473,7 @@ public sealed class AdminSupervisorServiceTests
         await Assert.ThrowsAsync<DbUpdateException>(() => fixture.SupervisorService.UpdateMaxProjectsAsync(
             admin.Id,
             supervisor.Id,
-            new UpdateSupervisorCapacityDto { MaxProjects = 3 },
-            null));
+            new UpdateSupervisorCapacityDto { MaxProjects = 3 }));
 
         var stored = await fixture.Db.SupervisorProfiles.AsNoTracking()
             .SingleAsync(item => item.Id == supervisor.Id);

@@ -61,8 +61,7 @@ public sealed class StudentsController : ControllerBase
         var result = await _adminStudents.UpdateStatusAsync(
             GetUserId(),
             userId,
-            request?.IsActive,
-            HttpContext?.Connection?.RemoteIpAddress?.ToString());
+            request?.IsActive);
         return ToResponse(result);
     }
 

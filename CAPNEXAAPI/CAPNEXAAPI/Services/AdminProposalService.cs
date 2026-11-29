@@ -141,8 +141,7 @@ public sealed class AdminProposalService : IAdminProposalService
     public async Task<AdminProposalResult<AdminProposalDetailDto>> ReviewProposalAsync(
         string adminUserId,
         int projectId,
-        ReviewProjectProposalDto request,
-        string? ipAddress)
+        ReviewProjectProposalDto request)
     {
         var project = await _projects.GetOneAsync(item => item.Id == projectId);
 
@@ -184,7 +183,6 @@ public sealed class AdminProposalService : IAdminProposalService
         await _auditLogs.CreateAsync(new AuditLog
         {
             UserId = adminUserId,
-            IpAddress = ipAddress,
             Action = decision == ProjectStatuses.Approved
                 ? "ProposalApproved"
                 : "ProposalRejected",

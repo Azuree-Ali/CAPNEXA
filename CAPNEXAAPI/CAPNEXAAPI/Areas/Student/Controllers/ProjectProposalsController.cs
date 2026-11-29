@@ -28,23 +28,20 @@ public sealed class ProjectProposalsController : ControllerBase
     public async Task<IActionResult> Create([FromBody] CreateProjectProposalDto request)
         => ToResponse(await _proposals.CreateAsync(
             GetUserId(),
-            request,
-            HttpContext?.Connection?.RemoteIpAddress?.ToString()));
+            request));
 
     [HttpPut("{projectId:int}")]
     public async Task<IActionResult> Update(int projectId, [FromBody] CreateProjectProposalDto request)
         => ToResponse(await _proposals.UpdateAsync(
             GetUserId(),
             projectId,
-            request,
-            HttpContext?.Connection?.RemoteIpAddress?.ToString()));
+            request));
 
     [HttpPost("{projectId:int}/submit")]
     public async Task<IActionResult> Submit(int projectId)
         => ToResponse(await _proposals.SubmitAsync(
             GetUserId(),
-            projectId,
-            HttpContext?.Connection?.RemoteIpAddress?.ToString()));
+            projectId));
 
     private string GetUserId()
         => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? string.Empty;

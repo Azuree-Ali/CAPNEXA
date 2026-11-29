@@ -1,4 +1,3 @@
-using System.Net;
 using System.Reflection;
 using System.Security.Claims;
 using CAPNEXAAPI.Areas.Admin.Controllers;
@@ -128,7 +127,7 @@ public sealed class AdminSupervisorsControllerTests
     }
 
     [Fact]
-    public async Task UpdateMaxProjects_ReturnsOkAndPassesAdminIdRequestAndIp()
+    public async Task UpdateMaxProjects_ReturnsOkAndPassesAdminIdAndRequest()
     {
         var value = new AdminSupervisorDetailDto { SupervisorId = 4, MaxProjects = 3 };
         var service = new FakeAdminSupervisorService
@@ -146,7 +145,6 @@ public sealed class AdminSupervisorsControllerTests
         Assert.Equal("admin-1", service.LastUpdate!.Value.AdminUserId);
         Assert.Equal(4, service.LastUpdate.Value.SupervisorId);
         Assert.Same(request, service.LastUpdate.Value.Request);
-        Assert.Equal("10.0.0.7", service.LastUpdate.Value.IpAddress);
     }
 
     [Fact]
@@ -210,8 +208,6 @@ public sealed class AdminSupervisorsControllerTests
             User = new ClaimsPrincipal(new ClaimsIdentity(
                 [new Claim(ClaimTypes.NameIdentifier, "admin-1")], "test"))
         };
-        context.Connection.RemoteIpAddress = IPAddress.Parse("10.0.0.7");
-
         return new SupervisorsController(service)
         {
             ControllerContext = new ControllerContext { HttpContext = context }
@@ -231,7 +227,7 @@ public sealed class AdminSupervisorsControllerTests
             = new(new AdminSupervisorDetailDto());
         public AdminSupervisorQueryDto? LastQuery { get; private set; }
         public int? LastDetailSupervisorId { get; private set; }
-        public (string AdminUserId, int SupervisorId, UpdateSupervisorCapacityDto? Request, string? IpAddress)?
+        public (string AdminUserId, int SupervisorId, UpdateSupervisorCapacityDto? Request)?
             LastUpdate { get; private set; }
 
         public Task<AdminSupervisorResult<AdminSupervisorListDto>> GetSupervisorsAsync(
@@ -251,10 +247,9 @@ public sealed class AdminSupervisorsControllerTests
         public Task<AdminSupervisorResult<AdminSupervisorDetailDto>> UpdateMaxProjectsAsync(
             string adminUserId,
             int supervisorId,
-            UpdateSupervisorCapacityDto? request,
-            string? ipAddress)
+            UpdateSupervisorCapacityDto? request)
         {
-            LastUpdate = (adminUserId, supervisorId, request, ipAddress);
+            LastUpdate = (adminUserId, supervisorId, request);
             return Task.FromResult(UpdateResult);
         }
     }

@@ -30,6 +30,5 @@ public interface IAdminSupervisorService
     Task<AdminSupervisorResult<AdminSupervisorDetailDto>> UpdateMaxProjectsAsync(
         string adminUserId,
         int supervisorId,
-        UpdateSupervisorCapacityDto? request,
-        string? ipAddress);
+        UpdateSupervisorCapacityDto? request);
 }

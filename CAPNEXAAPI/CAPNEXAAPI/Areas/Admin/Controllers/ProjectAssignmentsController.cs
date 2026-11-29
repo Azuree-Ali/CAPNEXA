@@ -32,8 +32,7 @@ public sealed class ProjectAssignmentsController : ControllerBase
         => ToResponse(await _assignments.AssignSupervisorAsync(
             GetUserId(),
             projectId,
-            request,
-            HttpContext?.Connection?.RemoteIpAddress?.ToString()));
+            request));
 
     private string GetUserId()
         => User?.FindFirstValue(ClaimTypes.NameIdentifier)

@@ -36,8 +36,7 @@ public sealed class SupervisorsController : ControllerBase
         => ToResponse(await _supervisors.UpdateMaxProjectsAsync(
             GetUserId(),
             supervisorId,
-            request,
-            HttpContext?.Connection?.RemoteIpAddress?.ToString()));
+            request));
 
     private string GetUserId()
         => User?.FindFirstValue(ClaimTypes.NameIdentifier)

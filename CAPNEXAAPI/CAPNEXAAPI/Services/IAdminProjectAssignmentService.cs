@@ -28,6 +28,5 @@ public interface IAdminProjectAssignmentService
     Task<AdminProjectAssignmentResult<AdminProjectAssignmentDto>> AssignSupervisorAsync(
         string adminUserId,
         int projectId,
-        AssignSupervisorDto? request,
-        string? ipAddress);
+        AssignSupervisorDto? request);
 }

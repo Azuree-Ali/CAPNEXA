@@ -155,8 +155,7 @@ public sealed class AdminStudentService : IAdminStudentService
     public async Task<AdminStudentResult<AdminStudentStatusDto>> UpdateStatusAsync(
         string adminUserId,
         string userId,
-        bool? isActive,
-        string? ipAddress)
+        bool? isActive)
     {
         if (isActive is null)
             return Failure<AdminStudentStatusDto>(
@@ -193,7 +192,6 @@ public sealed class AdminStudentService : IAdminStudentService
         await _auditLogs.CreateAsync(new AuditLog
         {
             UserId = adminUserId,
-            IpAddress = ipAddress,
             Action = user.IsActive ? "StudentActivated" : "StudentDeactivated",
             EntityName = "ApplicationUser",
             EntityId = user.Id,

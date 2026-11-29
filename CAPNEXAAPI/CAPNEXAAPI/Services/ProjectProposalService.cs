@@ -44,8 +44,7 @@ public sealed class ProjectProposalService : IProjectProposalService
 
     public async Task<ProjectProposalResult<ProjectProposalDto>> CreateAsync(
         string userId,
-        CreateProjectProposalDto request,
-        string? ipAddress)
+        CreateProjectProposalDto request)
     {
         var access = await GetTeamAccessAsync(userId);
         if (access.Error != ProjectProposalError.None)
@@ -73,7 +72,6 @@ public sealed class ProjectProposalService : IProjectProposalService
         await _auditLogs.CreateAsync(new AuditLog
         {
             UserId = userId,
-            IpAddress = ipAddress,
             Action = "ProjectProposalCreated",
             EntityName = "Project",
             EntityId = project.Id.ToString(),
@@ -88,8 +86,7 @@ public sealed class ProjectProposalService : IProjectProposalService
     public async Task<ProjectProposalResult<ProjectProposalDto>> UpdateAsync(
         string userId,
         int projectId,
-        CreateProjectProposalDto request,
-        string? ipAddress)
+        CreateProjectProposalDto request)
     {
         var access = await GetTeamAccessAsync(userId);
         if (access.Error != ProjectProposalError.None)
@@ -112,7 +109,6 @@ public sealed class ProjectProposalService : IProjectProposalService
         await _auditLogs.CreateAsync(new AuditLog
         {
             UserId = userId,
-            IpAddress = ipAddress,
             Action = "ProjectProposalUpdated",
             EntityName = "Project",
             EntityId = project.Id.ToString(),
@@ -125,8 +121,7 @@ public sealed class ProjectProposalService : IProjectProposalService
 
     public async Task<ProjectProposalResult<ProjectProposalDto>> SubmitAsync(
         string userId,
-        int projectId,
-        string? ipAddress)
+        int projectId)
     {
         var access = await GetTeamAccessAsync(userId, requireLeader: true);
         if (access.Error != ProjectProposalError.None)
@@ -146,7 +141,6 @@ public sealed class ProjectProposalService : IProjectProposalService
         await _auditLogs.CreateAsync(new AuditLog
         {
             UserId = userId,
-            IpAddress = ipAddress,
             Action = "ProjectProposalSubmitted",
             EntityName = "Project",
             EntityId = project.Id.ToString(),

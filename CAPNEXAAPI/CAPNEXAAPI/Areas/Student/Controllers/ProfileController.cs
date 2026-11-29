@@ -41,7 +41,7 @@ public sealed class ProfileController : ControllerBase
             return Unauthorized();
 
         var result = await _profiles.UpdateOwnProfileAsync(
-            userId, request, HttpContext?.Connection?.RemoteIpAddress?.ToString());
+            userId, request);
         return result.Succeeded ? Ok(result.Value) : ToError(result.Error, result.ErrorCode);
     }
 
@@ -53,7 +53,7 @@ public sealed class ProfileController : ControllerBase
             return Unauthorized();
 
         var result = await _profiles.ChangeOwnPasswordAsync(
-            userId, request, HttpContext?.Connection?.RemoteIpAddress?.ToString());
+            userId, request);
         if (!result.Succeeded)
             return ToError(result.Error, result.ErrorCode);
 
@@ -68,7 +68,7 @@ public sealed class ProfileController : ControllerBase
             return Unauthorized();
 
         var result = await _profiles.CompleteOwnProfileAsync(
-            userId, request, HttpContext?.Connection?.RemoteIpAddress?.ToString());
+            userId, request);
         return result.Succeeded ? Ok(result.Value) : ToError(result.Error, result.ErrorCode);
     }
 
@@ -81,7 +81,7 @@ public sealed class ProfileController : ControllerBase
             return Unauthorized();
 
         var result = await _profiles.RequestEmailChangeAsync(
-            userId, request.NewEmail, HttpContext?.Connection?.RemoteIpAddress?.ToString());
+            userId, request.NewEmail);
         if (!result.Succeeded)
             return ToError(result.Error, result.ErrorCode);
 
@@ -135,7 +135,7 @@ public sealed class ProfileController : ControllerBase
     public async Task<IActionResult> ConfirmEmailChange([FromForm] ConfirmStudentEmailChangeDto request)
     {
         var result = await _profiles.ConfirmEmailChangeAsync(
-            request.UserId, request.NewEmail, request.Token, HttpContext?.Connection?.RemoteIpAddress?.ToString());
+            request.UserId, request.NewEmail, request.Token);
         if (!result.Succeeded)
             return ToError(result.Error, result.ErrorCode);
 
