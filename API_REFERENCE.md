@@ -174,6 +174,67 @@ A disabled student is rejected from login, refresh, and OAuth token issuance, an
 {"code":"account_disabled","message":"This account has been disabled."}
 ```
 
+### Admin security audit log
+
+**ADMIN WEB DASHBOARD ONLY — NOT FOR FLUTTER STUDENT FLOWS**
+
+| Method | Route | Authentication | Result |
+|---|---|---|---|
+| GET | `/api/Admin/SecurityAuditLogs` | Admin bearer | Read-only, newest-first security events with filters and pagination |
+
+`GET /api/Admin/SecurityAuditLogs?eventType=LoginFailed&outcome=Failure&userId=...&provider=Password&from=...&to=...&page=1&pageSize=20`
+
+| Name | Type | Required | Rules |
+|---|---|---|---|
+| `eventType` | string | No | One of the stable event names listed below; case-insensitive |
+| `outcome` | string | No | `Success` or `Failure`; case-insensitive |
+| `userId` | string | No | Exact match against `actorUserId` or `targetUserId` |
+| `provider` | string | No | `Password`, `Google`, or `GitHub`; case-insensitive |
+| `from` | ISO date/time | No | Inclusive lower bound on `createdAtUtc` |
+| `to` | ISO date/time | No | Inclusive upper bound on `createdAtUtc` |
+| `page` | integer | No | 1-based page number; defaults to `1`; must be at least `1` |
+| `pageSize` | integer | No | Defaults to `20`; must be between `1` and `100` |
+
+Stable `eventType` values: `AccountRegistered`, `EmailConfirmationSucceeded`, `EmailConfirmationFailed`, `LoginSucceeded`, `LoginFailed`, `DisabledAccountLoginAttempt`, `GoogleLoginSucceeded`, `GoogleLoginFailed`, `GitHubLoginSucceeded`, `GitHubLoginFailed`, `TokenRefreshFailed`, `UnauthorizedResourceAccess`, `PasswordChangeFailed`, and `EmailChangeConfirmationFailed`.
+
+Success is `200`:
+
+```json
+{
+  "items": [
+    {
+      "id": 42,
+      "createdAtUtc": "2026-11-29T10:15:00Z",
+      "eventType": "LoginFailed",
+      "outcome": "Failure",
+      "reasonCode": "invalid_credentials",
+      "provider": "Password",
+      "actorUserId": null,
+      "targetUserId": null,
+      "maskedIdentifier": "a***@example.edu",
+      "ipAddress": "203.0.113.10",
+      "resourceType": null,
+      "resourceId": null,
+      "correlationId": "0HN7..."
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
+`userAgent` is stored for investigation but is deliberately excluded from this response. There are no edit or delete endpoints. Errors use the same stable shape as other Admin lists:
+
+- `400 {"code":"invalid_pagination","message":"Page must be at least 1 and pageSize must be between 1 and 100."}`
+- `400 {"code":"invalid_event_type","message":"EventType is not a recognized security audit event."}`
+- `400 {"code":"invalid_outcome","message":"Outcome must be Success or Failure."}`
+- `400 {"code":"invalid_provider","message":"Provider must be Password, Google, or GitHub."}`
+- `400 {"code":"invalid_date_range","message":"The from date must be before or equal to the to date."}`
+
+Audit writes are fail-open: a logging failure does not alter the request result. The table has no foreign keys to `AspNetUsers`, so rows survive user deletion. There is no application purge job; the recommended retention policy is to delete rows older than the organization's retention window through a controlled database maintenance job. Append-only behavior cannot be enforced by the application alone: grant the application role `INSERT` and `SELECT` on `SecurityAuditLogs`, but not `UPDATE` or `DELETE`.
+
 ### Admin proposal review
 
 **ADMIN WEB DASHBOARD ONLY — NOT FOR FLUTTER STUDENT FLOWS**
