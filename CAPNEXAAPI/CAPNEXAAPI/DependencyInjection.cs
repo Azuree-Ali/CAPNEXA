@@ -303,9 +303,12 @@ public static class DependencyInjection
             });
         });
 
+        services.AddHttpContextAccessor();
+
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ISecurityAuditService, SecurityAuditService>();
         services.AddScoped<IStudentProfileService, StudentProfileService>();
         services.AddScoped<ITeamService, TeamService>();
         services.AddScoped<IProjectProposalService, ProjectProposalService>();
