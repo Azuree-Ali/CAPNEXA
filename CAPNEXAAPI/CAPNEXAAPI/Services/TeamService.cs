@@ -2,6 +2,7 @@ using CAPNEXAAPI.DataAccess;
 using CAPNEXAAPI.DTOs.Response;
 using CAPNEXAAPI.Models;
 using CAPNEXAAPI.Repositories;
+using CAPNEXAAPI.Utils;
 
 namespace CAPNEXAAPI.Services;
 
@@ -30,19 +31,22 @@ public sealed class TeamService : ITeamService
     private readonly IRepository<StudentProfile> _students;
     private readonly ApplicationDbContext _db;
     private readonly IRepository<AuditLog> _auditLogs;
+    private readonly ISecurityAuditService? _securityAudit;
 
     public TeamService(
         IRepository<Team> teams,
         IRepository<TeamMember> members,
         IRepository<StudentProfile> students,
         ApplicationDbContext db,
-        IRepository<AuditLog> auditLogs)
+        IRepository<AuditLog> auditLogs,
+        ISecurityAuditService? securityAudit = null)
     {
         _teams = teams;
         _members = members;
         _students = students;
         _db = db;
         _auditLogs = auditLogs;
+        _securityAudit = securityAudit;
     }
 
     public async Task<TeamResult<TeamDto>> CreateAsync(string userId, string name, string? ipAddress)
@@ -51,7 +55,10 @@ public sealed class TeamService : ITeamService
         if (student is null)
             return new(null, TeamError.ProfileRequired);
         if (!student.User.IsActive)
+        {
+            await RecordDisabledAccessAsync(userId);
             return new(null, TeamError.AccountDisabled);
+        }
 
         if (await HasTeamAsync(student.Id))
             return new(null, TeamError.StudentAlreadyInTeam);
@@ -96,7 +103,10 @@ public sealed class TeamService : ITeamService
         if (student is null)
             return new(null, TeamError.ProfileRequired);
         if (!student.User.IsActive)
+        {
+            await RecordDisabledAccessAsync(userId);
             return new(null, TeamError.AccountDisabled);
+        }
 
         var membership = await _members.GetOneAsync(member => member.StudentId == student.Id);
 
@@ -111,7 +121,10 @@ public sealed class TeamService : ITeamService
         if (student is null)
             return new(null, TeamError.ProfileRequired);
         if (!student.User.IsActive)
+        {
+            await RecordDisabledAccessAsync(userId);
             return new(null, TeamError.AccountDisabled);
+        }
 
         if (await HasTeamAsync(student.Id))
             return new(null, TeamError.StudentAlreadyInTeam);
@@ -145,7 +158,10 @@ public sealed class TeamService : ITeamService
         if (student is null)
             return new(false, TeamError.ProfileRequired);
         if (!student.User.IsActive)
+        {
+            await RecordDisabledAccessAsync(userId);
             return new(false, TeamError.AccountDisabled);
+        }
 
         var membership = await _members.GetOneAsync(member => member.StudentId == student.Id);
 
@@ -168,6 +184,18 @@ public sealed class TeamService : ITeamService
         await _members.CommitAsync();
         return new(true);
     }
+
+    private Task RecordDisabledAccessAsync(string userId)
+        => _securityAudit?.RecordAsync(new SecurityAuditEntry
+        {
+            EventType = SecurityAuditEvents.UnauthorizedResourceAccess,
+            Outcome = SecurityAuditOutcomes.Failure,
+            ReasonCode = SecurityAuditReasons.AccountDisabled,
+            ActorUserId = userId,
+            TargetUserId = userId,
+            ResourceType = SecurityAuditResourceTypes.Account,
+            ResourceId = userId
+        }) ?? Task.CompletedTask;
 
     private async Task<StudentProfile?> GetEligibleStudentAsync(string userId)
     {

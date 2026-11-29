@@ -26,6 +26,7 @@ public sealed class StudentProfileService : IStudentProfileService
     private readonly ApplicationDbContext _db;
     private readonly IRepository<AuditLog> _auditLogs;
     private readonly ILogger<StudentProfileService> _logger;
+    private readonly ISecurityAuditService? _securityAudit;
 
     public StudentProfileService(
         UserManager<ApplicationUser> users,
@@ -38,7 +39,8 @@ public sealed class StudentProfileService : IStudentProfileService
         IConfiguration configuration,
         ApplicationDbContext db,
         IRepository<AuditLog> auditLogs,
-        ILogger<StudentProfileService> logger)
+        ILogger<StudentProfileService> logger,
+        ISecurityAuditService? securityAudit = null)
     {
         _users = users;
         _studentProfiles = studentProfiles;
@@ -51,6 +53,7 @@ public sealed class StudentProfileService : IStudentProfileService
         _db = db;
         _auditLogs = auditLogs;
         _logger = logger;
+        _securityAudit = securityAudit;
     }
 
     public async Task<ProfileOperationResult<StudentProfileDto>> GetOwnProfileAsync(string userId)
@@ -59,7 +62,10 @@ public sealed class StudentProfileService : IStudentProfileService
         if (user is null)
             return Failure<StudentProfileDto>(ProfileOperationError.NotFound, "user_not_found");
         if (!user.IsActive)
+        {
+            await RecordDisabledAccessAsync(userId);
             return Failure<StudentProfileDto>(ProfileOperationError.Forbidden, "account_disabled");
+        }
 
         return Success(await BuildProfileAsync(user));
     }
@@ -73,7 +79,10 @@ public sealed class StudentProfileService : IStudentProfileService
         if (user is null)
             return Failure<StudentProfileDto>(ProfileOperationError.NotFound, "user_not_found");
         if (!user.IsActive)
+        {
+            await RecordDisabledAccessAsync(userId);
             return Failure<StudentProfileDto>(ProfileOperationError.Forbidden, "account_disabled");
+        }
 
         var firstName = request.FirstName.Trim();
         var lastName = request.LastName.Trim();
@@ -116,14 +125,23 @@ public sealed class StudentProfileService : IStudentProfileService
         if (user is null)
             return Failure<bool>(ProfileOperationError.NotFound, "user_not_found");
         if (!user.IsActive)
+        {
+            await RecordDisabledAccessAsync(userId);
             return Failure<bool>(ProfileOperationError.Forbidden, "account_disabled");
+        }
 
         var hasPassword = await _users.HasPasswordAsync(user);
         if (hasPassword && string.IsNullOrWhiteSpace(request.CurrentPassword))
+        {
+            await RecordPasswordChangeFailureAsync(userId, SecurityAuditReasons.CurrentPasswordRequired);
             return Failure<bool>(ProfileOperationError.InvalidRequest, "current_password_required");
+        }
 
         if (!hasPassword && !await _users.IsEmailConfirmedAsync(user))
+        {
+            await RecordPasswordChangeFailureAsync(userId, SecurityAuditReasons.EmailUnconfirmed);
             return Failure<bool>(ProfileOperationError.Forbidden, "email_not_confirmed");
+        }
 
         await using var transaction = await _db.Database.BeginTransactionAsync();
 
@@ -136,6 +154,11 @@ public sealed class StudentProfileService : IStudentProfileService
             var errorCode = passwordResult.Errors.Any(error => error.Code == "PasswordMismatch")
                 ? "current_password_incorrect"
                 : "password_policy_failed";
+            await RecordPasswordChangeFailureAsync(
+                userId,
+                errorCode == "current_password_incorrect"
+                    ? SecurityAuditReasons.CurrentPasswordIncorrect
+                    : SecurityAuditReasons.PasswordPolicyFailed);
             return Failure<bool>(ProfileOperationError.InvalidRequest, errorCode);
         }
 
@@ -162,7 +185,10 @@ public sealed class StudentProfileService : IStudentProfileService
         if (user is null)
             return Failure<StudentProfileDto>(ProfileOperationError.NotFound, "user_not_found");
         if (!user.IsActive)
+        {
+            await RecordDisabledAccessAsync(userId);
             return Failure<StudentProfileDto>(ProfileOperationError.Forbidden, "account_disabled");
+        }
 
         var studentNumber = request.StudentNumber.Trim();
         var department = request.Department.Trim();
@@ -215,7 +241,10 @@ public sealed class StudentProfileService : IStudentProfileService
         if (user is null)
             return Failure<bool>(ProfileOperationError.NotFound, "user_not_found");
         if (!user.IsActive)
+        {
+            await RecordDisabledAccessAsync(userId);
             return Failure<bool>(ProfileOperationError.Forbidden, "account_disabled");
+        }
 
         newEmail = newEmail.Trim();
         if (string.Equals(user.Email, newEmail, StringComparison.OrdinalIgnoreCase))
@@ -297,31 +326,51 @@ public sealed class StudentProfileService : IStudentProfileService
     {
         var user = await _users.FindByIdAsync(userId);
         if (user is null)
+        {
+            await RecordEmailChangeFailureAsync(null, SecurityAuditReasons.UserNotFound, newEmail);
             return Failure<bool>(ProfileOperationError.NotFound, "user_not_found");
+        }
         if (!user.IsActive)
+        {
+            await RecordEmailChangeFailureAsync(user.Id, SecurityAuditReasons.AccountDisabled, newEmail);
             return Failure<bool>(ProfileOperationError.Forbidden, "account_disabled");
+        }
 
         newEmail = newEmail.Trim();
+        var maskedNewEmail = SecurityIdentifierMasker.MaskEmail(newEmail);
         var existingEmailUser = await _users.FindByEmailAsync(newEmail);
         if (existingEmailUser is not null && existingEmailUser.Id != user.Id)
+        {
+            await RecordEmailChangeFailureAsync(user.Id, SecurityAuditReasons.EmailInUse, maskedNewEmail);
             return Failure<bool>(ProfileOperationError.Conflict, "email_already_in_use");
+        }
 
         var existingNameUser = await _users.FindByNameAsync(newEmail);
         if (existingNameUser is not null && existingNameUser.Id != user.Id)
+        {
+            await RecordEmailChangeFailureAsync(user.Id, SecurityAuditReasons.EmailInUse, maskedNewEmail);
             return Failure<bool>(ProfileOperationError.Conflict, "email_already_in_use");
+        }
 
         await using var transaction = await _db.Database.BeginTransactionAsync();
 
         var emailResult = await _users.ChangeEmailAsync(user, newEmail, token);
         if (!emailResult.Succeeded)
+        {
+            await RecordEmailChangeFailureAsync(user.Id, SecurityAuditReasons.EmailChangeTokenInvalid, maskedNewEmail);
             return Failure<bool>(ProfileOperationError.InvalidRequest, "email_change_token_invalid_or_expired");
+        }
 
         var usernameResult = await _users.SetUserNameAsync(user, newEmail);
         if (!usernameResult.Succeeded)
         {
             if (usernameResult.Errors.Any(error => error.Code == "DuplicateUserName"))
+            {
+                await RecordEmailChangeFailureAsync(user.Id, SecurityAuditReasons.EmailInUse, maskedNewEmail);
                 return Failure<bool>(ProfileOperationError.Conflict, "email_already_in_use");
+            }
 
+            await RecordEmailChangeFailureAsync(user.Id, SecurityAuditReasons.EmailChangeFailed, maskedNewEmail);
             return Failure<bool>(ProfileOperationError.InvalidRequest, "email_change_failed");
         }
 
@@ -430,6 +479,40 @@ public sealed class StudentProfileService : IStudentProfileService
             Teams = teams.Values.OrderBy(team => team.Name).ToArray()
         };
     }
+
+    private Task RecordPasswordChangeFailureAsync(string userId, string reasonCode)
+        => _securityAudit?.RecordAsync(new SecurityAuditEntry
+        {
+            EventType = SecurityAuditEvents.PasswordChangeFailed,
+            Outcome = SecurityAuditOutcomes.Failure,
+            ReasonCode = reasonCode,
+            ActorUserId = userId,
+            TargetUserId = userId,
+            Provider = SecurityAuditProviders.Password
+        }) ?? Task.CompletedTask;
+
+    private Task RecordEmailChangeFailureAsync(string? userId, string reasonCode, string? newEmail)
+        => _securityAudit?.RecordAsync(new SecurityAuditEntry
+        {
+            EventType = SecurityAuditEvents.EmailChangeConfirmationFailed,
+            Outcome = SecurityAuditOutcomes.Failure,
+            ReasonCode = reasonCode,
+            ActorUserId = userId,
+            TargetUserId = userId,
+            MaskedIdentifier = SecurityIdentifierMasker.MaskEmail(newEmail)
+        }) ?? Task.CompletedTask;
+
+    private Task RecordDisabledAccessAsync(string userId)
+        => _securityAudit?.RecordAsync(new SecurityAuditEntry
+        {
+            EventType = SecurityAuditEvents.UnauthorizedResourceAccess,
+            Outcome = SecurityAuditOutcomes.Failure,
+            ReasonCode = SecurityAuditReasons.AccountDisabled,
+            ActorUserId = userId,
+            TargetUserId = userId,
+            ResourceType = SecurityAuditResourceTypes.Account,
+            ResourceId = userId
+        }) ?? Task.CompletedTask;
 
     private async Task<AuditLog> AddAuditAsync(
         string userId,

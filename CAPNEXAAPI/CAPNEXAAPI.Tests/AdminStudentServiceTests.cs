@@ -666,7 +666,7 @@ public sealed class AdminStudentServiceTests
         public Task<string> IssueAsync(string userId, string? jwtId = null)
             => _inner.IssueAsync(userId, jwtId);
 
-        public Task<(ApplicationUser User, string AccessToken, int ExpiresInSeconds, string RefreshToken)?> RefreshAsync(string rawToken)
+        public Task<RefreshOperationResult> RefreshAsync(string rawToken)
             => _inner.RefreshAsync(rawToken);
 
         public async Task RevokeAllAsync(string userId)

@@ -1,5 +1,6 @@
 using CAPNEXAAPI.DTOs.Request;
 using CAPNEXAAPI.DTOs.Response;
+using CAPNEXAAPI.Models;
 
 namespace CAPNEXAAPI.Services;
 
@@ -7,7 +8,7 @@ public interface IAuthService
 {
     Task<AuthOperationResult> RegisterAsync(RegisterDto request, string apiBaseUrl);
     Task<AuthOperationResult> ResendConfirmationAsync(string email, string apiBaseUrl);
-    Task<bool> ConfirmEmailAsync(string userId, string token);
+    Task<EmailConfirmationResult> ConfirmEmailAsync(string userId, string token);
     Task<AuthOperationResult<AuthResponseDto>> LoginAsync(LoginDto request);
     Task<AuthOperationResult<AuthResponseDto>> ExternalLoginAsync(
         string provider,
@@ -33,4 +34,14 @@ public sealed record AuthOperationResult(
     bool ServiceUnavailable = false)
 {
     public bool Succeeded => Error is null;
+}
+
+public sealed record EmailConfirmationResult(bool Succeeded, string? FailureReason = null);
+
+public sealed record RefreshOperationResult(
+    (ApplicationUser User, string AccessToken, int ExpiresInSeconds, string RefreshToken)? Value,
+    string? FailureReason = null,
+    string? UserId = null)
+{
+    public bool Succeeded => Value is not null;
 }

@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OAuth;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.RateLimiting;
@@ -236,6 +238,10 @@ public static class DependencyInjection
                         if (context.Properties is not null &&
                             context.Properties.Items.ContainsKey("github_profile_failed"))
                         {
+                            await RecordOAuthFailureAsync(
+                                context.HttpContext,
+                                SecurityAuditProviders.GitHub,
+                                SecurityAuditReasons.GitHubProfileFailed);
                             context.ReturnUri = BuildFrontendErrorUrl(context.HttpContext, "github_profile_failed");
                             return;
                         }
@@ -273,6 +279,7 @@ public static class DependencyInjection
         }
 
         services.AddAuthorization();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, SecurityAuditAuthorizationResultHandler>();
 
         services.AddCors(options =>
         {
@@ -308,7 +315,7 @@ public static class DependencyInjection
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
         services.AddScoped<IAuthService, AuthService>();
-        services.AddScoped<ISecurityAuditService, SecurityAuditService>();
+        services.AddSingleton<ISecurityAuditService, SecurityAuditService>();
         services.AddScoped<IStudentProfileService, StudentProfileService>();
         services.AddScoped<ITeamService, TeamService>();
         services.AddScoped<IProjectProposalService, ProjectProposalService>();
@@ -425,7 +432,7 @@ public static class DependencyInjection
         }
     }
 
-    private static Task HandleExternalAuthFailureAsync(RemoteFailureContext context, string provider)
+    private static async Task HandleExternalAuthFailureAsync(RemoteFailureContext context, string provider)
     {
         var logger = context.HttpContext.RequestServices
             .GetRequiredService<ILoggerFactory>()
@@ -444,6 +451,11 @@ public static class DependencyInjection
             failureType,
             string.IsNullOrEmpty(providerError) ? "none" : providerError);
 
+        await RecordOAuthFailureAsync(
+            context.HttpContext,
+            provider,
+            string.IsNullOrEmpty(providerError) ? SecurityAuditReasons.RemoteFailure : providerError);
+
         var redirectUrl = BuildFrontendErrorUrl(context.HttpContext, "oauth_failed");
         if (context.HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment())
         {
@@ -456,7 +468,18 @@ public static class DependencyInjection
 
         context.HttpContext.Response.Redirect(redirectUrl);
         context.HandleResponse();
-        return Task.CompletedTask;
+    }
+
+    private static Task RecordOAuthFailureAsync(HttpContext httpContext, string provider, string reasonCode)
+    {
+        var audit = httpContext.RequestServices.GetService<ISecurityAuditService>();
+        return audit?.RecordAsync(new SecurityAuditEntry
+        {
+            EventType = SecurityAuditEvents.ProviderLoginEvent(provider, succeeded: false),
+            Outcome = SecurityAuditOutcomes.Failure,
+            ReasonCode = reasonCode,
+            Provider = provider
+        }) ?? Task.CompletedTask;
     }
 
     private static string GetSafeProviderErrorCode(string callbackError, string failureText)

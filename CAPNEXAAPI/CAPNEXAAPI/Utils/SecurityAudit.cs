@@ -76,6 +76,7 @@ public static class SecurityAuditReasons
     public const string EmailConflict = "email_conflict";
     public const string ExternalAccountCreateFailed = "external_account_create_failed";
     public const string RemoteFailure = "remote_failure";
+    public const string GitHubProfileFailed = "github_profile_failed";
     public const string MissingParams = "missing_params";
     public const string UserNotFound = "user_not_found";
     public const string InvalidToken = "invalid_token";

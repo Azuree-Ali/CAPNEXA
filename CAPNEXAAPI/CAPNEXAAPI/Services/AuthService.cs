@@ -17,19 +17,22 @@ public sealed class AuthService : IAuthService
     private readonly IEmailSender _emailSender;
     private readonly ITokenService _tokens;
     private readonly IRefreshTokenService _refreshTokens;
+    private readonly ISecurityAuditService? _securityAudit;
 
     public AuthService(
         UserManager<ApplicationUser> users,
         IRepository<StudentProfile> studentProfiles,
         IEmailSender emailSender,
         ITokenService tokens,
-        IRefreshTokenService refreshTokens)
+        IRefreshTokenService refreshTokens,
+        ISecurityAuditService? securityAudit = null)
     {
         _users = users;
         _studentProfiles = studentProfiles;
         _emailSender = emailSender;
         _tokens = tokens;
         _refreshTokens = refreshTokens;
+        _securityAudit = securityAudit;
     }
 
     public async Task<AuthOperationResult> RegisterAsync(RegisterDto request, string apiBaseUrl)
@@ -71,6 +74,14 @@ public sealed class AuthService : IAuthService
         });
         await _studentProfiles.CommitAsync();
 
+        await RecordAsync(
+            SecurityAuditEvents.AccountRegistered,
+            SecurityAuditOutcomes.Success,
+            actorUserId: user.Id,
+            targetUserId: user.Id,
+            provider: SecurityAuditProviders.Password,
+            maskedIdentifier: SecurityIdentifierMasker.MaskEmail(email));
+
         try
         {
             await SendConfirmationEmailAsync(user, apiBaseUrl);
@@ -111,29 +122,86 @@ public sealed class AuthService : IAuthService
         }
     }
 
-    public async Task<bool> ConfirmEmailAsync(string userId, string token)
+    public async Task<EmailConfirmationResult> ConfirmEmailAsync(string userId, string token)
     {
         var user = await _users.FindByIdAsync(userId);
         if (user is null)
-            return false;
+        {
+            await RecordAsync(
+                SecurityAuditEvents.EmailConfirmationFailed,
+                SecurityAuditOutcomes.Failure,
+                SecurityAuditReasons.UserNotFound);
+            return new(false, SecurityAuditReasons.UserNotFound);
+        }
 
         var result = await _users.ConfirmEmailAsync(user, token);
-        return result.Succeeded;
+        if (!result.Succeeded)
+        {
+            await RecordAsync(
+                SecurityAuditEvents.EmailConfirmationFailed,
+                SecurityAuditOutcomes.Failure,
+                SecurityAuditReasons.InvalidToken,
+                targetUserId: user.Id);
+            return new(false, SecurityAuditReasons.InvalidToken);
+        }
+
+        await RecordAsync(
+            SecurityAuditEvents.EmailConfirmationSucceeded,
+            SecurityAuditOutcomes.Success,
+            actorUserId: user.Id,
+            targetUserId: user.Id);
+        return new(true);
     }
 
     public async Task<AuthOperationResult<AuthResponseDto>> LoginAsync(LoginDto request)
     {
+        var maskedIdentifier = SecurityIdentifierMasker.MaskEmail(request.Email);
         var user = await _users.FindByEmailAsync(request.Email.Trim());
         if (user is null || !await _users.CheckPasswordAsync(user, request.Password))
+        {
+            await RecordAsync(
+                SecurityAuditEvents.LoginFailed,
+                SecurityAuditOutcomes.Failure,
+                SecurityAuditReasons.InvalidCredentials,
+                provider: SecurityAuditProviders.Password,
+                maskedIdentifier: maskedIdentifier);
             return new(null, "Invalid email or password.", Unauthorized: true);
+        }
 
         if (!user.IsActive)
+        {
+            await RecordAsync(
+                SecurityAuditEvents.DisabledAccountLoginAttempt,
+                SecurityAuditOutcomes.Failure,
+                SecurityAuditReasons.AccountDisabled,
+                targetUserId: user.Id,
+                provider: SecurityAuditProviders.Password,
+                maskedIdentifier: maskedIdentifier);
             return new(null, "This account is disabled.", Unauthorized: true);
+        }
 
         if (!await _users.IsEmailConfirmedAsync(user))
+        {
+            await RecordAsync(
+                SecurityAuditEvents.LoginFailed,
+                SecurityAuditOutcomes.Failure,
+                SecurityAuditReasons.EmailUnconfirmed,
+                targetUserId: user.Id,
+                provider: SecurityAuditProviders.Password,
+                maskedIdentifier: maskedIdentifier);
             return new(null, "Confirm your email before logging in.");
+        }
 
-        return new(await CreateAuthResponseAsync(user));
+        var response = await CreateAuthResponseAsync(user);
+        await RecordAsync(
+            SecurityAuditEvents.LoginSucceeded,
+            SecurityAuditOutcomes.Success,
+            actorUserId: user.Id,
+            targetUserId: user.Id,
+            provider: SecurityAuditProviders.Password,
+            maskedIdentifier: maskedIdentifier);
+
+        return new(response);
     }
 
     public async Task<AuthOperationResult<AuthResponseDto>> ExternalLoginAsync(
@@ -145,26 +213,62 @@ public sealed class AuthService : IAuthService
         string? lastName,
         string? displayName)
     {
+        var providerName = CanonicalProvider(provider);
+        var maskedIdentifier = SecurityIdentifierMasker.MaskEmail(email);
+
         if (string.IsNullOrWhiteSpace(providerKey))
-            return new(null, "invalid_provider_id");
+            return await ExternalFailureAsync(providerName, SecurityAuditReasons.InvalidProviderId, maskedIdentifier: maskedIdentifier);
 
         var user = await _users.FindByLoginAsync(provider, providerKey);
         if (user is not null)
         {
             if (!user.IsActive)
-                return new(null, "account_disabled");
-            if (!await _users.IsEmailConfirmedAsync(user))
-                return new(null, "email_unconfirmed");
+            {
+                await RecordAsync(
+                    SecurityAuditEvents.DisabledAccountLoginAttempt,
+                    SecurityAuditOutcomes.Failure,
+                    SecurityAuditReasons.AccountDisabled,
+                    targetUserId: user.Id,
+                    provider: providerName,
+                    maskedIdentifier: maskedIdentifier);
+                return await ExternalFailureAsync(
+                    providerName,
+                    SecurityAuditReasons.AccountDisabled,
+                    user.Id,
+                    maskedIdentifier);
+            }
 
-            return new(await CreateAuthResponseAsync(user));
+            if (!await _users.IsEmailConfirmedAsync(user))
+                return await ExternalFailureAsync(
+                    providerName,
+                    SecurityAuditReasons.EmailUnconfirmed,
+                    user.Id,
+                    maskedIdentifier);
+
+            var existingResponse = await CreateAuthResponseAsync(user);
+            await RecordAsync(
+                SecurityAuditEvents.ProviderLoginEvent(providerName, succeeded: true),
+                SecurityAuditOutcomes.Success,
+                actorUserId: user.Id,
+                targetUserId: user.Id,
+                provider: providerName,
+                maskedIdentifier: maskedIdentifier);
+
+            return new(existingResponse);
         }
 
         if (string.IsNullOrWhiteSpace(email))
-            return new(null, "email_required");
+            return await ExternalFailureAsync(providerName, SecurityAuditReasons.EmailRequired);
         if (!emailVerified)
-            return new(null, "email_unverified");
+            return await ExternalFailureAsync(
+                providerName,
+                SecurityAuditReasons.EmailUnverified,
+                maskedIdentifier: maskedIdentifier);
         if (await _users.FindByEmailAsync(email) is not null)
-            return new(null, "email_conflict");
+            return await ExternalFailureAsync(
+                providerName,
+                SecurityAuditReasons.EmailConflict,
+                maskedIdentifier: maskedIdentifier);
 
         user = new ApplicationUser
         {
@@ -178,39 +282,81 @@ public sealed class AuthService : IAuthService
 
         var createResult = await _users.CreateAsync(user);
         if (!createResult.Succeeded)
-            return new(null, "external_account_create_failed");
+            return await ExternalFailureAsync(providerName, SecurityAuditReasons.ExternalAccountCreateFailed);
 
         var roleResult = await _users.AddToRoleAsync(user, CD.STUDENT_ROLE);
         if (!roleResult.Succeeded)
         {
             await _users.DeleteAsync(user);
-            return new(null, "external_account_create_failed");
+            return await ExternalFailureAsync(providerName, SecurityAuditReasons.ExternalAccountCreateFailed);
         }
 
         var loginResult = await _users.AddLoginAsync(user, new UserLoginInfo(provider, providerKey, provider));
         if (!loginResult.Succeeded)
         {
             await _users.DeleteAsync(user);
-            return new(null, "external_account_create_failed");
+            return await ExternalFailureAsync(providerName, SecurityAuditReasons.ExternalAccountCreateFailed);
         }
 
         // External users complete their academic profile after signing in.
-        return new(await CreateAuthResponseAsync(user));
+        // Both events are written only after registration and session issuance finish.
+        var response = await CreateAuthResponseAsync(user);
+        await RecordAsync(
+            SecurityAuditEvents.AccountRegistered,
+            SecurityAuditOutcomes.Success,
+            actorUserId: user.Id,
+            targetUserId: user.Id,
+            provider: providerName,
+            maskedIdentifier: maskedIdentifier);
+        await RecordAsync(
+            SecurityAuditEvents.ProviderLoginEvent(providerName, succeeded: true),
+            SecurityAuditOutcomes.Success,
+            actorUserId: user.Id,
+            targetUserId: user.Id,
+            provider: providerName,
+            maskedIdentifier: maskedIdentifier);
+
+        return new(response);
     }
 
     public async Task<AuthOperationResult<AuthResponseDto>> RefreshAsync(RefreshTokenDto request)
     {
         var result = await _refreshTokens.RefreshAsync(request.RefreshToken);
-        if (result is null)
+        if (!result.Succeeded || result.Value is null)
+        {
+            await RecordAsync(
+                SecurityAuditEvents.TokenRefreshFailed,
+                SecurityAuditOutcomes.Failure,
+                result.FailureReason ?? SecurityAuditReasons.TokenNotFound,
+                targetUserId: result.UserId,
+                provider: SecurityAuditProviders.Password);
             return new(null, "Refresh token is invalid, expired, or already used.", Unauthorized: true);
+        }
 
+        var refreshed = result.Value.Value;
         return new(new AuthResponseDto
         {
-            AccessToken = result.Value.AccessToken,
-            ExpiresInSeconds = result.Value.ExpiresInSeconds,
-            RefreshToken = result.Value.RefreshToken,
-            User = await BuildUserResponseAsync(result.Value.User)
+            AccessToken = refreshed.AccessToken,
+            ExpiresInSeconds = refreshed.ExpiresInSeconds,
+            RefreshToken = refreshed.RefreshToken,
+            User = await BuildUserResponseAsync(refreshed.User)
         });
+    }
+
+    private async Task<AuthOperationResult<AuthResponseDto>> ExternalFailureAsync(
+        string providerName,
+        string reason,
+        string? targetUserId = null,
+        string? maskedIdentifier = null)
+    {
+        await RecordAsync(
+            SecurityAuditEvents.ProviderLoginEvent(providerName, succeeded: false),
+            SecurityAuditOutcomes.Failure,
+            reason,
+            targetUserId: targetUserId,
+            provider: providerName,
+            maskedIdentifier: maskedIdentifier);
+        return new(null, reason);
     }
 
     private async Task<AuthResponseDto> CreateAuthResponseAsync(ApplicationUser user)
@@ -247,6 +393,34 @@ public sealed class AuthService : IAuthService
 
         await _emailSender.SendEmailAsync(user.Email!, "CAPNEXA - Confirm your email", body);
     }
+
+    private Task RecordAsync(
+        string eventType,
+        string outcome,
+        string? reasonCode = null,
+        string? actorUserId = null,
+        string? targetUserId = null,
+        string? provider = null,
+        string? maskedIdentifier = null,
+        string? resourceType = null,
+        string? resourceId = null)
+        => _securityAudit?.RecordAsync(new SecurityAuditEntry
+        {
+            EventType = eventType,
+            Outcome = outcome,
+            ReasonCode = reasonCode,
+            ActorUserId = actorUserId,
+            TargetUserId = targetUserId,
+            Provider = provider,
+            MaskedIdentifier = maskedIdentifier,
+            ResourceType = resourceType,
+            ResourceId = resourceId
+        }) ?? Task.CompletedTask;
+
+    private static string CanonicalProvider(string provider)
+        => string.Equals(provider, SecurityAuditProviders.Google, StringComparison.OrdinalIgnoreCase)
+            ? SecurityAuditProviders.Google
+            : SecurityAuditProviders.GitHub;
 
     private static string FirstNameOrDefault(string? firstName, string? displayName, string provider)
     {

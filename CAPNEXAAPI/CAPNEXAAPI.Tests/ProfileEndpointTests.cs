@@ -104,7 +104,7 @@ public sealed class ProfileEndpointTests
     {
         var controller = StudentController(new FakeStudentProfileService());
 
-        var result = controller.ShowEmailChangeConfirmation("id", "<script>alert(1)</script>@example.com", "token&x");
+        var result = await controller.ShowEmailChangeConfirmation("id", "<script>alert(1)</script>@example.com", "token&x");
 
         var html = Assert.IsType<ContentResult>(result);
         Assert.Contains("&lt;script&gt;", html.Content);

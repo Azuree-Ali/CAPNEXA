@@ -3,6 +3,7 @@ using CAPNEXAAPI.DTOs.Request;
 using CAPNEXAAPI.DTOs.Response;
 using CAPNEXAAPI.Models;
 using CAPNEXAAPI.Repositories;
+using CAPNEXAAPI.Utils;
 
 namespace CAPNEXAAPI.Services;
 
@@ -13,19 +14,22 @@ public sealed class ProjectProposalService : IProjectProposalService
     private readonly IRepository<TeamMember> _members;
     private readonly ApplicationDbContext _db;
     private readonly IRepository<AuditLog> _auditLogs;
+    private readonly ISecurityAuditService? _securityAudit;
 
     public ProjectProposalService(
         IRepository<Project> projects,
         IRepository<StudentProfile> students,
         IRepository<TeamMember> members,
         ApplicationDbContext db,
-        IRepository<AuditLog> auditLogs)
+        IRepository<AuditLog> auditLogs,
+        ISecurityAuditService? securityAudit = null)
     {
         _projects = projects;
         _students = students;
         _members = members;
         _db = db;
         _auditLogs = auditLogs;
+        _securityAudit = securityAudit;
     }
 
     public async Task<ProjectProposalResult<IReadOnlyList<ProjectProposalDto>>> GetMineAsync(string userId)
@@ -129,6 +133,15 @@ public sealed class ProjectProposalService : IProjectProposalService
         string? ipAddress)
     {
         var access = await GetTeamAccessAsync(userId, requireLeader: true);
+        if (access.Error == ProjectProposalError.NotTeamLeader)
+        {
+            await RecordUnauthorizedAccessAsync(
+                userId,
+                SecurityAuditReasons.TeamLeaderRequired,
+                SecurityAuditResourceTypes.Project,
+                projectId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return new(null, access.Error);
+        }
         if (access.Error != ProjectProposalError.None)
             return new(null, access.Error);
 
@@ -167,7 +180,14 @@ public sealed class ProjectProposalService : IProjectProposalService
             return (0, ProjectProposalError.ProfileRequired);
 
         if (!student.User.IsActive)
+        {
+            await RecordUnauthorizedAccessAsync(
+                userId,
+                SecurityAuditReasons.AccountDisabled,
+                SecurityAuditResourceTypes.Account,
+                userId);
             return (0, ProjectProposalError.AccountDisabled);
+        }
 
         var membership = await _members.GetOneAsync(member => member.StudentId == student.Id);
         if (membership is null)
@@ -177,6 +197,22 @@ public sealed class ProjectProposalService : IProjectProposalService
 
         return (membership.TeamId, ProjectProposalError.None);
     }
+
+    private Task RecordUnauthorizedAccessAsync(
+        string userId,
+        string reasonCode,
+        string resourceType,
+        string resourceId)
+        => _securityAudit?.RecordAsync(new SecurityAuditEntry
+        {
+            EventType = SecurityAuditEvents.UnauthorizedResourceAccess,
+            Outcome = SecurityAuditOutcomes.Failure,
+            ReasonCode = reasonCode,
+            ActorUserId = userId,
+            TargetUserId = userId,
+            ResourceType = resourceType,
+            ResourceId = resourceId
+        }) ?? Task.CompletedTask;
 
     private static ProjectProposalDto ToDto(Project project)
         => new()

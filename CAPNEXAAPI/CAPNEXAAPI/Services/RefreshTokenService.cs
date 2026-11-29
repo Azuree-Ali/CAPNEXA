@@ -41,32 +41,38 @@ public class RefreshTokenService : IRefreshTokenService
         return rawToken;
     }
 
-    public async Task<(ApplicationUser User, string AccessToken, int ExpiresInSeconds, string RefreshToken)?> RefreshAsync(string rawToken)
+    public async Task<RefreshOperationResult> RefreshAsync(string rawToken)
     {
         var stored = await _refreshTokens.GetOneAsync(
             token => token.TokenHash == HashToken(rawToken),
             [token => token.User]);
 
         if (stored is null)
-            return null;
+            return new(null, SecurityAuditReasons.TokenNotFound);
 
         var now = DateTime.UtcNow;
 
         if (stored.RevokedAtUtc is not null || stored.ReplacedByTokenHash is not null)
         {
+            var reason = stored.ReplacedByTokenHash is not null
+                ? SecurityAuditReasons.TokenReused
+                : SecurityAuditReasons.TokenRevoked;
             await RevokeFamilyAsync(stored.UserId);
-            return null;
+            return new(null, reason, stored.UserId);
         }
 
         if (stored.ExpiresAtUtc <= now)
-            return null;
+            return new(null, SecurityAuditReasons.TokenExpired, stored.UserId);
 
         if (!stored.User.IsActive || !stored.User.EmailConfirmed)
         {
+            var reason = !stored.User.IsActive
+                ? SecurityAuditReasons.UserInactive
+                : SecurityAuditReasons.EmailUnconfirmed;
             stored.RevokedAtUtc = now;
             _refreshTokens.Update(stored);
             await _refreshTokens.CommitAsync();
-            return null;
+            return new(null, reason, stored.UserId);
         }
 
         stored.RevokedAtUtc = now;
@@ -88,7 +94,7 @@ public class RefreshTokenService : IRefreshTokenService
 
         await _refreshTokens.CommitAsync();
 
-        return (stored.User, accessToken, expiresInSeconds, newRawToken);
+        return new((stored.User, accessToken, expiresInSeconds, newRawToken));
     }
 
     public async Task RevokeAllAsync(string userId)

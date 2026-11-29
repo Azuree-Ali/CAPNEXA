@@ -16,10 +16,12 @@ namespace CAPNEXAAPI.Areas.Student.Controllers;
 public sealed class ProfileController : ControllerBase
 {
     private readonly IStudentProfileService _profiles;
+    private readonly ISecurityAuditService? _securityAudit;
 
-    public ProfileController(IStudentProfileService profiles)
+    public ProfileController(IStudentProfileService profiles, ISecurityAuditService? securityAudit = null)
     {
         _profiles = profiles;
+        _securityAudit = securityAudit;
     }
 
     [HttpGet]
@@ -96,7 +98,7 @@ public sealed class ProfileController : ControllerBase
 
     [HttpGet("confirm-email-change")]
     [AllowAnonymous]
-    public IActionResult ShowEmailChangeConfirmation(
+    public async Task<IActionResult> ShowEmailChangeConfirmation(
         [FromQuery] string userId,
         [FromQuery] string newEmail,
         [FromQuery] string token)
@@ -105,6 +107,7 @@ public sealed class ProfileController : ControllerBase
             string.IsNullOrWhiteSpace(newEmail) ||
             string.IsNullOrWhiteSpace(token))
         {
+            await RecordEmailChangeFailureAsync(SecurityAuditReasons.MissingParams, newEmail);
             return BadRequest(new { code = "invalid_confirmation", message = "The confirmation link is invalid or incomplete." });
         }
 
@@ -141,6 +144,15 @@ public sealed class ProfileController : ControllerBase
 
         return Ok(new { code = "email_change_confirmed", message = "Your email address was updated successfully." });
     }
+
+    private Task RecordEmailChangeFailureAsync(string reasonCode, string? maskedOrRawIdentifier)
+        => _securityAudit?.RecordAsync(new SecurityAuditEntry
+        {
+            EventType = SecurityAuditEvents.EmailChangeConfirmationFailed,
+            Outcome = SecurityAuditOutcomes.Failure,
+            ReasonCode = reasonCode,
+            MaskedIdentifier = SecurityIdentifierMasker.MaskEmail(maskedOrRawIdentifier)
+        }) ?? Task.CompletedTask;
 
     private string? GetCurrentUserId()
         => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
