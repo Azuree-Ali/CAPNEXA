@@ -214,8 +214,7 @@ Success is `200`:
       "maskedIdentifier": "a***@example.edu",
       "ipAddress": "203.0.113.10",
       "resourceType": null,
-      "resourceId": null,
-      "correlationId": "0HN7..."
+      "resourceId": null
     }
   ],
   "page": 1,

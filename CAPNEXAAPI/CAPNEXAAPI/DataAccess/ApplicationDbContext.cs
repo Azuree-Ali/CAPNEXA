@@ -119,7 +119,6 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             entity.Property(x => x.MaskedIdentifier).HasMaxLength(320);
             entity.Property(x => x.IpAddress).HasMaxLength(64);
             entity.Property(x => x.UserAgent).HasMaxLength(512);
-            entity.Property(x => x.CorrelationId).HasMaxLength(128);
             entity.Property(x => x.ResourceType).HasMaxLength(100);
             entity.Property(x => x.ResourceId).HasMaxLength(100);
         });

@@ -14,5 +14,4 @@ public sealed class SecurityAuditLogListItemDto
     public string? IpAddress { get; init; }
     public string? ResourceType { get; init; }
     public string? ResourceId { get; init; }
-    public string? CorrelationId { get; init; }
 }

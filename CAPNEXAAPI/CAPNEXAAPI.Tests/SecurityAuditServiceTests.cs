@@ -45,7 +45,6 @@ public sealed class SecurityAuditServiceTests
         var context = new DefaultHttpContext();
         context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("198.51.100.7");
         context.Request.Headers.UserAgent = "TestAgent/1.0";
-        context.TraceIdentifier = "corr-123";
         accessor.HttpContext = context;
 
         const string rawEmail = "alice.smith@example.edu";
@@ -76,7 +75,6 @@ public sealed class SecurityAuditServiceTests
         Assert.Equal("a***@example.edu", stored.MaskedIdentifier);
         Assert.Equal("198.51.100.7", stored.IpAddress);
         Assert.Equal("TestAgent/1.0", stored.UserAgent);
-        Assert.Equal("corr-123", stored.CorrelationId);
         AssertNotSensitive(stored, rawEmail, rawToken, rawPassword);
     }
 

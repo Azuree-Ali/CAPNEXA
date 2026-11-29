@@ -41,7 +41,6 @@ public sealed class SecurityAuditService : ISecurityAuditService
                 MaskedIdentifier = Truncate(entry.MaskedIdentifier, 320),
                 IpAddress = Truncate(httpContext?.Connection.RemoteIpAddress?.ToString(), 64),
                 UserAgent = Truncate(httpContext?.Request.Headers.UserAgent.ToString(), 512),
-                CorrelationId = Truncate(httpContext?.TraceIdentifier, 128),
                 ResourceType = Truncate(entry.ResourceType, 100),
                 ResourceId = Truncate(entry.ResourceId, 100)
             });

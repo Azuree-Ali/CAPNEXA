@@ -13,7 +13,6 @@ public class SecurityAuditLog
     public string? MaskedIdentifier { get; set; }
     public string? IpAddress { get; set; }
     public string? UserAgent { get; set; }
-    public string? CorrelationId { get; set; }
     public string? ResourceType { get; set; }
     public string? ResourceId { get; set; }
 }

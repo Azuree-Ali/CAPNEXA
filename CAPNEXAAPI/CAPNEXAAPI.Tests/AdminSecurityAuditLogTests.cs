@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using System.Text.Json;
 using CAPNEXAAPI.Areas.Admin.Controllers;
 using CAPNEXAAPI.DataAccess;
 using CAPNEXAAPI.DTOs.Request;
@@ -179,6 +180,43 @@ public sealed class AdminSecurityAuditLogTests
         var badRequest = await controller.GetLogs(new SecurityAuditLogQueryDto { EventType = "Unknown" });
         var problem = Assert.IsType<BadRequestObjectResult>(badRequest);
         Assert.Contains("invalid_event_type", problem.Value!.ToString(), StringComparison.Ordinal);
+
+        var ok = Assert.IsType<OkObjectResult>(await controller.GetLogs(new SecurityAuditLogQueryDto()));
+        var json = JsonSerializer.Serialize(ok.Value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.DoesNotContain("correlationId", json, StringComparison.OrdinalIgnoreCase);
+        using var document = JsonDocument.Parse(json);
+        foreach (var row in document.RootElement.GetProperty("items").EnumerateArray())
+            Assert.False(row.TryGetProperty("correlationId", out _));
+    }
+
+    [Fact]
+    public async Task EntityAndEfModel_HaveNoCorrelationIdColumn()
+    {
+        Assert.Null(typeof(SecurityAuditLog)
+            .GetProperty("CorrelationId", BindingFlags.Public | BindingFlags.Instance));
+
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var provider = new ServiceCollection()
+            .AddLogging()
+            .AddDbContext<ApplicationDbContext>(options => options.UseSqlite(connection))
+            .BuildServiceProvider();
+        var db = provider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.EnsureCreatedAsync();
+
+        var entityType = db.Model.FindEntityType(typeof(SecurityAuditLog));
+        Assert.NotNull(entityType);
+        Assert.Null(entityType!.FindProperty("CorrelationId"));
+        Assert.DoesNotContain("correlationid", entityType.GetProperties()
+            .Select(property => property.Name.ToLowerInvariant()));
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA table_info('SecurityAuditLogs');";
+        using var reader = await command.ExecuteReaderAsync();
+        var columns = new List<string>();
+        while (await reader.ReadAsync())
+            columns.Add(reader.GetString(1).ToLowerInvariant());
+        Assert.DoesNotContain("correlationid", columns);
     }
 
     private static SecurityAuditLog NewLog(
@@ -200,8 +238,7 @@ public sealed class AdminSecurityAuditLogTests
             Provider = provider,
             MaskedIdentifier = "a***@example.edu",
             IpAddress = ipAddress,
-            UserAgent = "do-not-return",
-            CorrelationId = "corr-1"
+            UserAgent = "do-not-return"
         };
 
     private sealed class TestAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>

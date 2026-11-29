@@ -79,8 +79,7 @@ public sealed class AdminSecurityAuditLogService : IAdminSecurityAuditLogService
                 MaskedIdentifier = log.MaskedIdentifier,
                 IpAddress = log.IpAddress,
                 ResourceType = log.ResourceType,
-                ResourceId = log.ResourceId,
-                CorrelationId = log.CorrelationId
+                ResourceId = log.ResourceId
             })
             .ToListAsync();
 
