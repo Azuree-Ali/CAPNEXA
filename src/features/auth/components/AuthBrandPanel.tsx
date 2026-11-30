@@ -1,6 +1,5 @@
 import { loginCopy as copy } from "@/features/auth/content/login.content";
 import { StitchIcon } from "./StitchIcon";
-import { SplitWords } from "@/lib/motion/SplitWords";
 import { BrandLogo } from "../../../components/branding/BrandLogo";
 export function AuthBrandPanel() {
   return (
@@ -84,9 +83,7 @@ export function AuthBrandPanel() {
       </svg>
       <div className="brand-content">
         <BrandLogo variant="panel" tagline />
-        <h1>
-          <SplitWords text={copy.yourCapstoneJourneyConnected} />
-        </h1>
+        <h1>{copy.yourCapstoneJourneyConnected}</h1>
         <p className="brand-intro">{copy.manageCapstoneWorkFromProposalToEvaluation}</p>
         <div className="feature-list">
           {copy.features.map(({ icon, title, text }) => (

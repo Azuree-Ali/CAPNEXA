@@ -1,16 +1,16 @@
 import {
-  LayoutDashboard,
-  Folder,
+  PanelsTopLeft,
+  FolderKanban,
   ClipboardCheck,
   IdCard,
   Network,
   Presentation,
   ClipboardList,
-  Flag,
+  CalendarRange,
   FileText,
   CircleCheck,
   ChartNoAxesCombined,
-  History,
+  ScrollText,
   Settings,
   UserRound,
   ScanSearch,
@@ -41,16 +41,16 @@ export const previewIdentity: Record<PortalRole, PortalIdentity> = {
 };
 export const navigation: Record<PortalRole, NavigationGroup[]> = {
   Admin: [
-    { items: [{ label: "Overview", path: "dashboard", available: true, icon: LayoutDashboard }] },
+    { items: [{ label: "Overview", path: "dashboard", available: true, icon: PanelsTopLeft }] },
     {
       label: "ACADEMIC MANAGEMENT",
       items: [
         { label: "Students", path: "students", available: true, icon: IdCard },
         { label: "Supervisors", path: "supervisors", available: true, icon: Presentation },
-        { label: "Projects", path: "projects", available: true, icon: Folder },
+        { label: "Projects", path: "projects", available: true, icon: FolderKanban },
         { label: "Proposals", path: "proposals", available: true, icon: ClipboardCheck },
         { label: "Assignments", path: "assignments", available: true, icon: Network },
-        { label: "Milestones", path: "milestones", available: true, icon: Flag },
+        { label: "Milestones", path: "milestones", available: true, icon: CalendarRange },
       ],
     },
     {
@@ -64,7 +64,7 @@ export const navigation: Record<PortalRole, NavigationGroup[]> = {
     {
       label: "ADMINISTRATION",
       items: [
-        { label: "Audit Logs", path: "audit-logs", available: true, icon: History },
+        { label: "Audit Logs", path: "audit-logs", available: true, icon: ScrollText },
         { label: "Settings", path: "settings", available: true, icon: Settings },
         { label: "Profile", path: "profile", available: true, icon: UserRound },
       ],
@@ -73,8 +73,8 @@ export const navigation: Record<PortalRole, NavigationGroup[]> = {
   Supervisor: [
     {
       items: [
-        { label: "Dashboard", path: "dashboard", icon: LayoutDashboard },
-        { label: "My Projects", path: "projects", icon: Folder },
+        { label: "Dashboard", path: "dashboard", icon: PanelsTopLeft },
+        { label: "My Projects", path: "projects", icon: FolderKanban },
         { label: "Submissions", path: "submissions", icon: FileText },
         { label: "Reviews", path: "reviews", icon: ClipboardList, badge: 2 },
         { label: "Evaluations", path: "evaluations", icon: CircleCheck },

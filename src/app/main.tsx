@@ -6,6 +6,7 @@ import "../styles/tokens.css";
 import "../styles/globals.css";
 import "../styles/responsive.css";
 import "../styles/polish.css";
+import "../styles/flair.css";
 
 const rootElement = document.getElementById("root");
 

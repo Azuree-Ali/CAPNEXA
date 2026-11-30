@@ -1,11 +1,14 @@
 import {
   Activity,
+  ArrowRight,
   ArrowUpRight,
   CalendarDays,
   ClipboardCheck,
   Download,
   Folder,
   GraduationCap,
+  Network,
+  ScrollText,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -28,10 +31,22 @@ export interface DashboardSupervisor {
   available: number;
 }
 
-export interface DashboardContent {
+export type DashboardQueue = "proposals" | "assignments";
+
+export interface DashboardQueueLink {
   title: string;
   description: string;
+  route: string;
+  action: string;
+  icon: LucideIcon;
+}
+
+export interface DashboardContent {
+  title: string;
+  documentTitle: string;
+  description: string;
   cohort: string;
+  snapshotTitle: string;
   liveContext: string;
   preview: string;
   live: string;
@@ -39,8 +54,22 @@ export interface DashboardContent {
   exportFilename: string;
   metricColumn: string;
   valueColumn: string;
-  unavailable: string;
   missingField: string;
+  work: {
+    title: string;
+    queues: Record<
+      DashboardQueue,
+      DashboardQueueLink & {
+        empty: string;
+        count: (total: number) => string;
+      }
+    >;
+    audit: DashboardQueueLink;
+    loading: string;
+    loadingPage: string;
+    error: string;
+    retry: (title: string) => string;
+  };
   metrics: readonly {
     id: "total" | "active" | "pending" | "overdue" | "supervisors";
     label: string;
@@ -48,7 +77,7 @@ export interface DashboardContent {
     route: string;
     icon: LucideIcon;
   }[];
-  icons: Record<"export" | "external" | "calendar" | "activity", LucideIcon>;
+  icons: Record<"export" | "external" | "arrow" | "calendar" | "activity", LucideIcon>;
   lifecycle: { title: string; description: string };
   health: {
     title: string;
@@ -75,8 +104,8 @@ export interface DashboardContent {
     assigned: string;
   };
   deadlines: { title: string; description: string; route: string; link: string };
-  liveActivity: string;
   quickLinksLabel: string;
+  liveShortcuts: readonly { label: string; route: string }[];
   quickLinks: readonly { label: string; route: string }[];
   activity: { title: string; description: string; route: string; link: string };
   demo: {
@@ -98,8 +127,10 @@ export interface DashboardContent {
 
 export const dashboardContent: DashboardContent = {
   title: "Academic overview",
+  documentTitle: "Academic overview | CAPNEXA",
   description: "Monitor capstone progress, review proposals, and balance faculty workload.",
   cohort: "Academic year 2025–2026 · 12 Dec 2025",
+  snapshotTitle: "Cohort snapshot",
   liveContext: "Administration workspace",
   preview: "Preview data",
   live: "Connected",
@@ -107,8 +138,45 @@ export const dashboardContent: DashboardContent = {
   exportFilename: "capnexa-preview-overview.csv",
   metricColumn: "Metric",
   valueColumn: "Count",
-  unavailable: "University data is unavailable for this section.",
   missingField: "Unavailable",
+  work: {
+    title: "Operational priorities",
+    queues: {
+      proposals: {
+        title: "Proposal review",
+        description: "Review submissions before they enter the assignment queue.",
+        route: "/admin/proposals",
+        action: "Review proposals",
+        icon: ClipboardCheck,
+        empty: "No proposals awaiting review",
+        count: (total) =>
+          total.toLocaleString("en") +
+          (total === 1 ? " proposal awaiting review" : " proposals awaiting review"),
+      },
+      assignments: {
+        title: "Supervisor assignment",
+        description: "Assign faculty to approved capstone projects.",
+        route: "/admin/assignments",
+        action: "Open assignment queue",
+        icon: Network,
+        empty: "No approved projects awaiting assignment",
+        count: (total) =>
+          total.toLocaleString("en") +
+          (total === 1 ? " project awaiting assignment" : " projects awaiting assignment"),
+      },
+    },
+    audit: {
+      title: "Audit trails",
+      description: "Trace sign-in events and changes made by users.",
+      route: "/admin/audit-logs",
+      action: "View audit logs",
+      icon: ScrollText,
+    },
+    loading: "Loading queue…",
+    loadingPage: "Loading the academic overview…",
+    error: "Queue count unavailable",
+    retry: (title) => "Retry " + title,
+  },
   metrics: [
     {
       id: "total",
@@ -146,7 +214,13 @@ export const dashboardContent: DashboardContent = {
       icon: GraduationCap,
     },
   ],
-  icons: { export: Download, external: ArrowUpRight, calendar: CalendarDays, activity: Activity },
+  icons: {
+    export: Download,
+    external: ArrowUpRight,
+    arrow: ArrowRight,
+    calendar: CalendarDays,
+    activity: Activity,
+  },
   lifecycle: {
     title: "Lifecycle stage distribution",
     description: "Registered projects by current stage",
@@ -181,8 +255,14 @@ export const dashboardContent: DashboardContent = {
     route: "/admin/milestones/timeline",
     link: "Open timeline",
   },
-  liveActivity: "Academic activity across the university",
   quickLinksLabel: "Workspace shortcuts",
+  liveShortcuts: [
+    { label: "Student directory", route: "/admin/students" },
+    { label: "Supervisor directory", route: "/admin/supervisors" },
+    { label: "Projects", route: "/admin/projects" },
+    { label: "Milestones", route: "/admin/milestones" },
+    { label: "Notifications", route: "/admin/notifications" },
+  ],
   quickLinks: [
     { label: "Student directory", route: "/admin/students" },
     { label: "Supervisor assignments", route: "/admin/assignments" },
