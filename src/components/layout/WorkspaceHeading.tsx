@@ -5,11 +5,12 @@ import { useEffect, type ReactNode } from "react";
 interface Props {
   title: string;
   description: string;
+  preview?: boolean;
   parent?: { label: string; route: string };
   children?: ReactNode;
 }
 
-export function WorkspaceHeading({ title, description, parent, children }: Props) {
+export function WorkspaceHeading({ title, description, parent, children, preview = true }: Props) {
   useEffect(() => {
     document.title = title + " | CAPNEXA";
   }, [title]);
@@ -18,7 +19,7 @@ export function WorkspaceHeading({ title, description, parent, children }: Props
       {parent && <Link to={parent.route}>{parent.label}</Link>}
       <h1>{title}</h1>
       <p>{description}</p>
-      <small>{workspaceCopy.preview}</small>
+      {preview && <small>{workspaceCopy.preview}</small>}
       {children}
     </header>
   );

@@ -71,7 +71,9 @@ export function Sidebar({
                   aria-disabled="true"
                   title={copy.planned}
                 >
-                  <Icon size={20} strokeWidth={1.75} />
+                  <span className="portal-nav-icon" aria-hidden="true">
+                    <Icon size={18} strokeWidth={1.8} />
+                  </span>
                   <span>{label}</span>
                   {badge ? <span className="portal-count">{badge}</span> : null}
                 </span>

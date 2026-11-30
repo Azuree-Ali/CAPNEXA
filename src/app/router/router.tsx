@@ -1,6 +1,7 @@
 import { AccessStatePage } from "@/features/auth/pages/AccessStatePage";
 import { SupervisorWorkloadPage } from "@/features/supervisors/pages/SupervisorWorkloadPage";
-import { AuditLogPage } from "@/features/audit-logs/pages/AuditLogPage";
+import { auditLogsContent } from "@/features/audit-logs/content/auditLogs.content";
+import { lazy, Suspense } from "react";
 import { TeamDetailPage } from "@/features/teams/pages/TeamDetailPage";
 import { NotificationsPage } from "@/features/notifications/pages/NotificationsPage";
 import { AssistantPage } from "@/features/advanced/academic-assistant/pages/AssistantPage";
@@ -20,7 +21,7 @@ import { milestonesActions } from "@/features/milestones/content/milestones.cont
 import { AcademicConfigurationPage } from "@/features/settings/pages/AcademicConfigurationPage";
 import { RolesPermissionsPage } from "@/features/settings/pages/RolesPermissionsPage";
 import { ReportsPage } from "@/features/reports/pages/ReportsPage";
-import { DashboardPage } from "@/features/dashboard/pages/DashboardPage";
+import { dashboardContent } from "@/features/dashboard/content/dashboard.content";
 import { StudentPreviewPage } from "@/features/students/pages/StudentPreviewPage";
 import { ProposalPreviewPage } from "@/features/proposals/pages/ProposalPreviewPage";
 import { OperationsPage } from "@/features/dashboard/components/OperationsPage";
@@ -34,6 +35,14 @@ import { ForgotPasswordPage } from "../../features/auth/pages/ForgotPasswordPage
 import { AdminLayout } from "../layouts/AdminLayout";
 import { SupervisorLayout } from "../layouts/SupervisorLayout";
 import { ProfilePage } from "../../features/settings/pages/ProfilePage";
+const DashboardPage = lazy(async () => ({
+  default: (await import("@/features/dashboard/pages/DashboardPage")).DashboardPage,
+}));
+
+const AuditLogPage = lazy(async () => ({
+  default: (await import("@/features/audit-logs/pages/AuditLogPage")).AuditLogPage,
+}));
+
 function workspaceElement(
   path: string,
   content: WorkspaceContent | { title: string; description: string },
@@ -53,7 +62,11 @@ function workspaceElement(
     case "teams/atlas":
       return <TeamDetailPage />;
     case "audit-logs":
-      return <AuditLogPage />;
+      return (
+        <Suspense fallback={<p role="status">{auditLogsContent.states.loading}</p>}>
+          <AuditLogPage />
+        </Suspense>
+      );
     case "notifications":
       return <NotificationsPage />;
     case "assistant":
@@ -81,7 +94,11 @@ function workspaceElement(
       return <MilestoneTimelinePage />;
 
     case "dashboard":
-      return <DashboardPage />;
+      return (
+        <Suspense fallback={<p role="status">{dashboardContent.work.loadingPage}</p>}>
+          <DashboardPage />
+        </Suspense>
+      );
     case "reports":
       return <ReportsPage />;
     case "settings":

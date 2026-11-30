@@ -95,7 +95,7 @@
   }
 }
 
-/* Sidebar: animated active rail + icon nudge */
+/* Sidebar active state */
 .portal-nav-item {
   position: relative;
   transition:
@@ -118,11 +118,6 @@
 }
 .portal-nav-item svg {
   transition: transform 220ms var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .portal-nav-item:not(.portal-unavailable):hover svg {
-    transform: translateX(2px) scale(1.08);
-  }
 }
 .portal-nav-item.is-active svg {
   color: var(--capnexa-brand-600);
@@ -209,67 +204,22 @@ progress::-webkit-progress-value {
   margin-inline-end: 6px;
   border-radius: 50%;
   background: #16a34a;
-  animation: pulse-dot 2s ease-out infinite;
-}
-@keyframes pulse-dot {
-  0% {
-    box-shadow: 0 0 0 0 rgb(22 163 74 / 55%);
-  }
-  100% {
-    box-shadow: 0 0 0 8px transparent;
-  }
 }
 
-/* Login brand panel: living constellation + glowing icons */
-.constellation circle[r="9"],
-.constellation circle[r="22"] {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: node-pulse 3.2s ease-in-out infinite;
-}
-.constellation path[stroke-dasharray] {
-  animation: dash-flow 14s linear infinite;
-}
-.constellation circle:not([r="9"]):not([r="22"]):not([r="160"]):not([r="240"]) {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: node-twinkle 4s ease-in-out infinite;
-}
-.constellation circle:nth-of-type(odd) {
-  animation-delay: -1.4s;
-}
-@keyframes node-pulse {
-  50% {
-    transform: scale(1.35);
-    opacity: 0.8;
-  }
-}
-@keyframes node-twinkle {
-  50% {
-    opacity: 0.45;
-  }
-}
-@keyframes dash-flow {
-  to {
-    stroke-dashoffset: -120;
-  }
-}
+/* Login brand panel */
 .feature-icon {
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 14%),
     0 0 18px -4px rgb(137 245 231 / 35%);
 }
 .feature-card {
-  animation: card-in 600ms var(--ease-out) both;
-}
-.feature-card:nth-child(1) {
-  animation-delay: 500ms;
+  animation: card-in 260ms var(--ease-out) both;
 }
 .feature-card:nth-child(2) {
-  animation-delay: 620ms;
+  animation-delay: 40ms;
 }
 .feature-card:nth-child(3) {
-  animation-delay: 740ms;
+  animation-delay: 80ms;
 }
 @keyframes card-in {
   from {
@@ -277,17 +227,6 @@ progress::-webkit-progress-value {
     transform: translateY(14px);
   }
 }
-.split-word {
-  display: inline-block;
-  overflow: hidden;
-  vertical-align: top;
-  padding-block-end: 0.08em;
-}
-.split-word-inner {
-  display: inline-block;
-  will-change: transform;
-}
-
 /* Page transition for routed content */
 .portal-main > * {
   animation: page-in 380ms var(--ease-out) both;
@@ -330,9 +269,7 @@ textarea:focus-visible {
   .dashboard-distribution span,
   .dashboard-donut,
   .feature-card,
-  .portal-main > *,
-  .constellation *,
-  .dashboard-mode::before {
+  .portal-main > * {
     animation: none !important;
   }
   .dashboard-metrics a,
@@ -434,19 +371,12 @@ textarea:focus-visible {
   box-shadow:
     inset 0 0 0 1px var(--capnexa-brand-100),
     0 6px 14px -8px rgb(29 78 216 / 40%);
-  animation: float-soft 3.4s ease-in-out infinite;
 }
 .academic-empty:has([role="alert"])::before {
   background-color: var(--capnexa-danger-bg);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b91c1c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3Cpath d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'/%3E%3C/svg%3E");
   box-shadow: inset 0 0 0 1px rgb(185 28 28 / 18%);
 }
-@keyframes float-soft {
-  50% {
-    transform: translateY(-4px);
-  }
-}
-
 /* ---------- Workspace pages (tables, metrics, headers) ---------- */
 .academic-metrics > div {
   transition:
@@ -574,13 +504,11 @@ dialog::backdrop {
   transform: scale(1.1);
 }
 .login-card {
-  animation: card-in 700ms var(--ease-out) both;
+  animation: card-in 300ms var(--ease-out) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton,
-  .academic-empty::before,
-  .dashboard-panel-message::before,
   dialog[open],
   dialog::backdrop,
   .login-card {
@@ -850,15 +778,15 @@ dialog::backdrop {
   gap: 4px;
 }
 
-/* Administrative navigation and overview use the same visual rhythm. */
-[data-portal-role="Admin"] .portal-nav-item {
+/* Role navigation and overview share the same visual rhythm. */
+.portal-nav-item {
   gap: 9px;
 }
-[data-portal-role="Admin"] .portal-nav-item::before {
+.portal-nav-item::before {
   inset-inline-start: 0;
   background: var(--capnexa-brand-600);
 }
-[data-portal-role="Admin"] .portal-nav-item .portal-nav-icon {
+.portal-nav-item .portal-nav-icon {
   display: grid;
   place-items: center;
   flex: 0 0 28px;
@@ -867,14 +795,14 @@ dialog::backdrop {
   border-radius: var(--capnexa-control-radius);
   color: var(--capnexa-body);
 }
-[data-portal-role="Admin"] .portal-nav-item.is-active {
+.portal-nav-item.is-active {
   font-weight: 650;
 }
-[data-portal-role="Admin"] .portal-nav-item.is-active .portal-nav-icon {
+.portal-nav-item.is-active .portal-nav-icon {
   background: var(--capnexa-brand-100);
   color: var(--capnexa-brand-700);
 }
-[data-portal-role="Admin"] .portal-nav-item .portal-nav-icon svg {
+.portal-nav-item .portal-nav-icon svg {
   transform: none;
 }
 .admin-dashboard .dashboard-metric-icon,
