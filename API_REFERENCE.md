@@ -177,6 +177,344 @@ A disabled student is rejected from login, refresh, and OAuth token issuance, an
 {"code":"account_disabled","message":"This account has been disabled."}
 ```
 
+### Admin proposal review
+
+**ADMIN WEB DASHBOARD ONLY — NOT FOR FLUTTER STUDENT FLOWS**
+
+All routes in this section require the Admin role (`Authorization: Bearer <adminAccessToken>`). Admins can only see submitted proposals; Draft proposals are never returned.
+
+| Method | Route | Authentication | Result |
+|---|---|---|---|
+| GET | `/api/Admin/ProjectProposals` | Admin bearer | Lists submitted proposals with optional status filter, search, and pagination |
+| GET | `/api/Admin/ProjectProposals/{projectId}` | Admin bearer | Returns one proposal with full team details and review decision |
+| PUT | `/api/Admin/ProjectProposals/{projectId}/review` | Admin bearer | Approves or rejects a proposal and writes an audit entry |
+
+#### List proposals
+
+`GET /api/Admin/ProjectProposals?status=PendingReview&search=...&page=1&pageSize=20`
+
+| Name | Type | Required | Rules |
+|---|---|---|---|
+| `status` | string | No | `PendingReview` (default), `Approved`, or `Rejected`; any other value, including `Draft`, returns `400 invalid_status_filter` |
+| `search` | string | No | Case-insensitive partial match on proposal title, team name, or team code; `%` and `_` are treated literally |
+| `page` | integer | No | 1-based page number; defaults to `1`; must be at least `1` |
+| `pageSize` | integer | No | Defaults to `20`; must be between `1` and `100` |
+
+`PendingReview` proposals are ordered oldest submission first (`submittedAt` ascending, then `projectId`). Decided proposals are ordered most recently reviewed first (`reviewedAt` descending, then `projectId`).
+
+Success is `200`:
+
+```json
+{
+  "items": [
+    {
+      "projectId": 12,
+      "title": "Campus Navigator",
+      "status": "PendingReview",
+      "submittedAt": "2026-11-10T09:30:00Z",
+      "reviewedAt": null,
+      "team": {
+        "teamId": 4,
+        "name": "Team Alpha",
+        "teamCode": "A1B2C3D4E5",
+        "memberCount": 3
+      },
+      "leaderName": "Amina Hassan"
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
+Errors:
+
+- `400 {"code":"invalid_status_filter","message":"Status must be PendingReview, Approved, or Rejected."}`
+- `400 {"code":"invalid_pagination","message":"Page must be at least 1 and pageSize must be between 1 and 100."}`
+
+#### Proposal details
+
+`GET /api/Admin/ProjectProposals/{projectId}`
+
+Success is `200`. Team members are returned leader first, then by join time ascending. `review` is `null` while the proposal is `PendingReview`.
+
+```json
+{
+  "projectId": 12,
+  "title": "Campus Navigator",
+  "description": "An indoor navigation app for new students.",
+  "status": "PendingReview",
+  "createdAt": "2026-11-09T14:00:00Z",
+  "submittedAt": "2026-11-10T09:30:00Z",
+  "team": {
+    "teamId": 4,
+    "name": "Team Alpha",
+    "teamCode": "A1B2C3D4E5",
+    "maxMembers": 5,
+    "memberCount": 2,
+    "members": [
+      {
+        "userId": "6f1a...",
+        "firstName": "Amina",
+        "lastName": "Hassan",
+        "email": "amina@example.edu",
+        "studentNumber": "20260042",
+        "department": "Computer Science",
+        "academicYear": "Year 3",
+        "isLeader": true,
+        "joinedAt": "2026-11-01T10:00:00Z"
+      }
+    ]
+  },
+  "review": null
+}
+```
+
+After a decision, `review` contains the outcome:
+
+```json
+{
+  "decision": "Rejected",
+  "reason": "The scope is too broad for one semester.",
+  "reviewedByUserId": "9c2b...",
+  "reviewedByName": "Ada Admin",
+  "reviewedAt": "2026-11-16T08:15:00Z"
+}
+```
+
+Missing proposals and Draft proposals both return `404`:
+
+```json
+{"code":"proposal_not_found","message":"The proposal was not found."}
+```
+
+#### Approve or reject a proposal
+
+`PUT /api/Admin/ProjectProposals/{projectId}/review`
+
+```json
+{
+  "decision": "Rejected",
+  "reason": "The scope is too broad for one semester."
+}
+```
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `decision` | string | Yes | `Approved` or `Rejected` |
+| `reason` | string | Only when rejecting | Maximum 2000 characters; trimmed; empty becomes `null` |
+
+On success the proposal moves from `PendingReview` to the chosen decision and `200` returns the same detail contract as the previous endpoint, including the new `review` object. The reviewer identity comes from the Admin access token, never from the request body, and is never returned by the Student API.
+
+Errors:
+
+- `404 {"code":"proposal_not_found","message":"The proposal was not found."}` for a missing or Draft proposal.
+- `409 {"code":"proposal_not_pending_review","message":"Only a proposal pending review can be reviewed."}` when the proposal was already decided.
+- `400 {"code":"invalid_decision","message":"Decision must be Approved or Rejected."}`
+- `400 {"code":"rejection_reason_required","message":"A rejection reason is required."}`
+- `400 {"code":"invalid_review_payload","message":"The review reason is too long."}`
+- `500 {"code":"admin_proposal_operation_failed","message":"..."}`
+
+Every successful decision writes an audit row with action `ProposalApproved` or `ProposalRejected`, entity `Project`, the admin user, the client IP, and a short description that never contains the reason text.
+
+### Admin supervisor assignment
+
+These endpoints are Admin only. A `supervisorId` is a `SupervisorProfile` id (the value stored on `Project.SupervisorId`), not a user id. Only accounts that have a supervisor profile are returned here. `assignedProjectsCount` is the number of projects whose `SupervisorId` equals that profile id, and `availableCapacity` is `max(0, maxProjects - assignedProjectsCount)`. A supervisor with `maxProjects = 0` has no capacity. The Admin can change only `maxProjects`; account and other profile fields are read-only in this feature. Supervisor accounts and profiles are created by a separate feature, so the list is normally empty until then.
+
+#### List supervisors
+
+`GET /api/Admin/Supervisors`
+
+| Query | Type | Default | Rules |
+|---|---|---|---|
+| `search` | string | none | Case-insensitive contains match on first name, last name, email, department, and specialization; LIKE wildcards are escaped |
+| `department` | string | none | Exact match after trimming |
+| `isActive` | bool | none | Filters on the supervisor account status |
+| `hasCapacity` | bool | none | `true` returns supervisors with `availableCapacity > 0`; `false` returns supervisors with `availableCapacity == 0` |
+| `page` | int | 1 | Must be at least 1 |
+| `pageSize` | int | 20 | 1 to 100 |
+
+Results are ordered by last name, first name, then supervisor id.
+
+```json
+{
+  "items": [
+    {
+      "supervisorId": 3,
+      "userId": "6f1a...",
+      "firstName": "Sara",
+      "lastName": "Hassan",
+      "email": "sara@example.edu",
+      "isActive": true,
+      "department": "Computer Science",
+      "specialization": null,
+      "researchInterests": null,
+      "maxProjects": 4,
+      "assignedProjectsCount": 1,
+      "availableCapacity": 3
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
+Errors:
+
+- `400 {"code":"invalid_pagination","message":"Page must be at least 1 and pageSize must be between 1 and 100."}`
+
+#### Supervisor details
+
+`GET /api/Admin/Supervisors/{supervisorId}`
+
+Returns the list fields plus the supervisor's assigned projects ordered by project id. Missing supervisors return `404 {"code":"supervisor_not_found","message":"The supervisor was not found."}`.
+
+```json
+{
+  "supervisorId": 3,
+  "userId": "6f1a...",
+  "firstName": "Sara",
+  "lastName": "Hassan",
+  "email": "sara@example.edu",
+  "isActive": true,
+  "department": "Computer Science",
+  "specialization": null,
+  "researchInterests": null,
+  "maxProjects": 4,
+  "assignedProjectsCount": 1,
+  "availableCapacity": 3,
+  "assignedProjects": [
+    {
+      "projectId": 12,
+      "title": "Campus Navigator",
+      "status": "Approved",
+      "teamId": 4,
+      "teamName": "Team Alpha",
+      "teamCode": "A1B2C3D4E5"
+    }
+  ]
+}
+```
+
+#### Update supervisor capacity
+
+`PUT /api/Admin/Supervisors/{supervisorId}/max-projects`
+
+```json
+{
+  "maxProjects": 4
+}
+```
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `maxProjects` | int | Yes | 0 to 20; `null` or missing is rejected |
+
+Success returns `200` with the supervisor detail contract. If the value equals the current value, the call succeeds and writes no audit row.
+
+Errors:
+
+- `404 {"code":"supervisor_not_found","message":"The supervisor was not found."}`
+- `400 {"code":"invalid_capacity_payload","message":"maxProjects is required and must be between 0 and 20."}`
+- `409 {"code":"capacity_below_assigned_projects","message":"maxProjects cannot be lower than the supervisor's assigned projects count."}`
+
+A successful change writes an audit row with action `SupervisorCapacityUpdated` and entity `SupervisorProfile`.
+
+#### List unassigned approved projects
+
+`GET /api/Admin/ProjectAssignments/unassigned`
+
+| Query | Type | Default | Rules |
+|---|---|---|---|
+| `search` | string | none | Case-insensitive contains match on project title, team name, and team code; LIKE wildcards are escaped |
+| `page` | int | 1 | Must be at least 1 |
+| `pageSize` | int | 20 | 1 to 100 |
+
+Only projects with status `Approved` and no supervisor are returned, ordered by `reviewedAt` ascending (longest waiting first) then project id.
+
+```json
+{
+  "items": [
+    {
+      "projectId": 12,
+      "title": "Campus Navigator",
+      "reviewedAt": "2026-11-16T08:15:00Z",
+      "team": {
+        "teamId": 4,
+        "name": "Team Alpha",
+        "teamCode": "A1B2C3D4E5",
+        "memberCount": 2
+      },
+      "leaderName": "Amina Hassan"
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
+Errors:
+
+- `400 {"code":"invalid_pagination","message":"Page must be at least 1 and pageSize must be between 1 and 100."}`
+
+#### Assign a supervisor to an approved project
+
+`PUT /api/Admin/ProjectAssignments/{projectId}`
+
+```json
+{
+  "supervisorId": 3
+}
+```
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `supervisorId` | int | Yes | At least 1; must identify an existing `SupervisorProfile` |
+
+Success returns `200` with the project, its team summary, and the supervisor with counts computed after the assignment. Reassignment from another supervisor is allowed and only the new supervisor's capacity is checked.
+
+```json
+{
+  "projectId": 12,
+  "title": "Campus Navigator",
+  "status": "Approved",
+  "team": {
+    "teamId": 4,
+    "name": "Team Alpha",
+    "teamCode": "A1B2C3D4E5",
+    "memberCount": 2
+  },
+  "supervisor": {
+    "supervisorId": 3,
+    "userId": "6f1a...",
+    "firstName": "Sara",
+    "lastName": "Hassan",
+    "email": "sara@example.edu",
+    "maxProjects": 4,
+    "assignedProjectsCount": 1,
+    "availableCapacity": 3
+  }
+}
+```
+
+Rules are evaluated in this order:
+
+- `404 {"code":"project_not_found","message":"The project was not found."}`
+- `409 {"code":"project_not_approved","message":"Only approved projects can be assigned to a supervisor."}`
+- `404 {"code":"supervisor_not_found","message":"The supervisor was not found."}`
+- `409 {"code":"supervisor_inactive","message":"The supervisor account is inactive."}`
+- Assigning the same supervisor again returns `200` and writes no audit row.
+- `409 {"code":"supervisor_capacity_reached","message":"The supervisor has reached the maximum number of projects."}`
+- `400 {"code":"invalid_supervisor_payload","message":"supervisorId is required and must be at least 1."}`
+
+A new assignment writes audit action `SupervisorAssigned`; moving a project from another supervisor writes `SupervisorReassigned`. Both use entity `Project`, the Admin id from the token, and the client IP.
+
 ### Sample endpoint
 
 `GET /WeatherForecast` is scaffold/sample functionality, not a CAPNEXA business feature.
@@ -459,15 +797,14 @@ Common OAuth callback errors include `email_conflict` (the email already belongs
 These features do not yet have Flutter student endpoints. Do not build Dio calls for them until the backend routes are delivered. Proposal review and supervisor assignment are web-admin workflows, not Flutter student APIs.
 
 1. **Team management**: backend routes for create, join, leave, and member listing are implemented. Flutter must still connect its screens to these routes. Leadership transfer and team deletion are future work.
-2. **Project proposal**: draft creation/editing, submission, and listing of proposal attempts are implemented. Review decisions and rejection reasons will be completed with proposal review.
-3. **Proposal review**: web dashboard review and decision history.
-4. **Supervisor assignment**: assign supervisors to approved projects and enforce supervisor capacity.
-5. **Milestones**: create ordered milestones, due dates, status, and project progress.
-6. **Submissions and file versions**: upload files to milestones, maintain versions, status, and submission history.
-7. **Review and grading**: supervisor comments, grade, revision requests, and review history.
-8. **Notifications**: list user notifications and mark read; generate events from project workflow changes.
-9. **Student dashboard summary**: aggregate team, project, milestones, deadlines, submissions, and feedback.
-10. **Similarity analysis**: process submitted documents, persist results, and return match details.
-11. **Audit history**: record and provide authorized access to important administrative/workflow events.
+2. **Project proposal**: draft creation/editing, submission, listing of proposal attempts, and Admin review decisions are implemented. A web dashboard screen must still be connected to the Admin review endpoints.
+3. **Supervisor assignment**: the Admin side (supervisor capacity management and approved-project assignment) is implemented. Supervisor account creation and Supervisor-area endpoints are not implemented yet.
+4. **Milestones**: create ordered milestones, due dates, status, and project progress.
+5. **Submissions and file versions**: upload files to milestones, maintain versions, status, and submission history.
+6. **Review and grading**: supervisor comments, grade, revision requests, and review history.
+7. **Notifications**: list user notifications and mark read; generate events from project workflow changes.
+8. **Student dashboard summary**: aggregate team, project, milestones, deadlines, submissions, and feedback.
+9. **Similarity analysis**: process submitted documents, persist results, and return match details.
+10. **Audit history**: record and provide authorized access to important administrative/workflow events.
 
 Student team and proposal endpoints require the Student role, an active account, a completed academic profile, and the relevant team membership. If the academic profile is incomplete, they return `403` with code `profile_completion_required`. The profile read/completion and account-maintenance endpoints remain available during onboarding. Admin dashboard endpoints use the Admin role and must stay in the web application.
