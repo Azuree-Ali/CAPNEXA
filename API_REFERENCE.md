@@ -67,9 +67,10 @@ All protected routes require a valid bearer token and Student role, except the e
 | POST | `/api/Student/Teams/join` | Student bearer | Join by invite code |
 | POST | `/api/Student/Teams/leave` | Student bearer | Leave team as a non-leader |
 | GET | `/api/Student/ProjectProposals` | Student bearer | List proposal attempts for own team |
+| GET | `/api/Student/ProjectProposals/supervisors` | Student bearer | List active supervisors that can be selected |
 | POST | `/api/Student/ProjectProposals` | Student bearer, any team member | Create a draft proposal |
 | PUT | `/api/Student/ProjectProposals/{projectId}` | Student bearer, any team member | Edit a draft proposal |
-| POST | `/api/Student/ProjectProposals/{projectId}/submit` | Student bearer, team leader | Submit a draft for review |
+| POST | `/api/Student/ProjectProposals/{projectId}/submit` | Student bearer, team leader | Assign a selected supervisor and submit a draft |
 
 ### Admin web dashboard only — not for Flutter
 
@@ -735,9 +736,17 @@ Success is `200` with the created or updated proposal. Any team member may creat
 
 ### Submit a proposal
 
+`GET /api/Student/ProjectProposals/supervisors` returns active supervisor options with `supervisorId`, `name`, `department`, and `specialization`.
+
 `POST /api/Student/ProjectProposals/{projectId}/submit`
 
-No request body. Only the team leader can submit a complete draft. Success is `200` with status `PendingReview` and a `submittedAt` value. A non-leader receives `403 team_leader_required`. A rejected proposal cannot be resubmitted; create a new proposal instead.
+```json
+{"supervisorId":12}
+```
+
+Only the team leader can submit a complete draft. They must select an active supervisor. Success is `200` with status `PendingReview`, the assigned supervisor, and a `submittedAt` value. A non-leader receives `403 team_leader_required`; an unavailable supervisor returns `404 supervisor_not_found`. A rejected proposal cannot be resubmitted; create a new proposal instead.
+
+Supervisor-role review routes are not present yet. The proposal review endpoints currently belong to the Admin area; the assigned supervisor is capacity-checked when the team leader submits.
 
 ## 7. Errors Flutter should handle
 
@@ -751,7 +760,7 @@ Business errors use this shape:
 - `401`: missing/invalid access token, incorrect login credentials, or invalid/expired/reused refresh token.
 - `403`: incomplete academic profile (`profile_completion_required`), disabled account (`account_disabled`), or leader-only operation (`team_leader_required`).
 - `404`: requested team or proposal was not found.
-- `409`: conflict such as `team_full`, `student_already_in_team`, `team_required`, `active_proposal_exists`, `proposal_not_editable`, duplicate email/student number, or already-completed profile.
+- `409`: conflict such as `team_full`, `student_already_in_team`, `team_required`, `active_proposal_exists`, `proposal_not_editable`, `supervisor_capacity_reached`, duplicate email/student number, or already-completed profile.
 - `503`: confirmation email service unavailable.
 
 Auth endpoints commonly return `{ "message": "..." }`; team and proposal business errors return `{ "code": "...", "message": "..." }`. Check the response `code` as well as the HTTP status.
@@ -794,11 +803,11 @@ Common OAuth callback errors include `email_conflict` (the email already belongs
 
 ## 9. Backend feature roadmap
 
-These features do not yet have Flutter student endpoints. Do not build Dio calls for them until the backend routes are delivered. Proposal review and supervisor assignment are web-admin workflows, not Flutter student APIs.
+The remaining roadmap items below do not yet have Flutter student endpoints. Do not build Dio calls for them until the backend routes are delivered. Proposal review and supervisor administration are handled by the Admin API routes above. Supervisor-role proposal review endpoints remain future work.
 
 1. **Team management**: backend routes for create, join, leave, and member listing are implemented. Flutter must still connect its screens to these routes. Leadership transfer and team deletion are future work.
-2. **Project proposal**: draft creation/editing, submission, listing of proposal attempts, and Admin review decisions are implemented. A web dashboard screen must still be connected to the Admin review endpoints.
-3. **Supervisor assignment**: the Admin side (supervisor capacity management and approved-project assignment) is implemented. Supervisor account creation and Supervisor-area endpoints are not implemented yet.
+2. **Project proposal**: draft creation/editing, team-leader supervisor selection, submission, and Admin review decisions are implemented.
+3. **Supervisor administration**: Admin supervisor directory, capacity management, and approved-project assignment are implemented. Supervisor-role proposal review endpoints remain future work.
 4. **Milestones**: create ordered milestones, due dates, status, and project progress.
 5. **Submissions and file versions**: upload files to milestones, maintain versions, status, and submission history.
 6. **Review and grading**: supervisor comments, grade, revision requests, and review history.

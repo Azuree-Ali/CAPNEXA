@@ -24,6 +24,10 @@ public sealed class ProjectProposalsController : ControllerBase
     public async Task<IActionResult> GetMine()
         => ToResponse(await _proposals.GetMineAsync(GetUserId()));
 
+    [HttpGet("supervisors")]
+    public async Task<IActionResult> GetSupervisors()
+        => Ok(await _proposals.GetSupervisorsAsync());
+
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateProjectProposalDto request)
         => ToResponse(await _proposals.CreateAsync(GetUserId(), request));
@@ -33,8 +37,8 @@ public sealed class ProjectProposalsController : ControllerBase
         => ToResponse(await _proposals.UpdateAsync(GetUserId(), projectId, request));
 
     [HttpPost("{projectId:int}/submit")]
-    public async Task<IActionResult> Submit(int projectId)
-        => ToResponse(await _proposals.SubmitAsync(GetUserId(), projectId));
+    public async Task<IActionResult> Submit(int projectId, [FromBody] SubmitProjectProposalDto request)
+        => ToResponse(await _proposals.SubmitAsync(GetUserId(), projectId, request.SupervisorId));
 
     private string GetUserId()
         => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? string.Empty;
@@ -54,6 +58,8 @@ public sealed class ProjectProposalsController : ControllerBase
             ProjectProposalError.ProposalNotFound => (404, "proposal_not_found", "The proposal was not found for your team."),
             ProjectProposalError.ProposalNotEditable => (409, "proposal_not_editable", "Only a draft proposal can be edited or submitted."),
             ProjectProposalError.ProposalNotReady => (400, "proposal_not_ready", "Add a title and description before submitting the proposal."),
+            ProjectProposalError.SupervisorNotFound => (404, "supervisor_not_found", "The selected supervisor is unavailable."),
+            ProjectProposalError.SupervisorAtCapacity => (409, "supervisor_capacity_reached", "The selected supervisor has reached their project capacity."),
             _ => (400, "proposal_operation_failed", "The proposal operation could not be completed.")
         };
 

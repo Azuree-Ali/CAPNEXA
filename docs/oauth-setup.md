@@ -13,7 +13,9 @@ These values are derived from `AppUrls:ApiBaseUrl`, the two provider callback pa
 | GitHub callback | `https://localhost:7072/api/Identity/Auth/github/callback` |
 | Frontend callback | `http://localhost:5173/oauth/callback` |
 
-Register the provider callback URLs exactly, including scheme, hostname, port, and path. In production, derive the callback from the deployed `AppUrls:ApiBaseUrl` and the configured `Auth:Google:CallbackPath` / `Auth:GitHub:CallbackPath`; register the resulting HTTPS URLs with the providers. Do not use a wildcard callback.
+**These are API callbacks, not Flutter callbacks.** Register the Google and GitHub API callback URLs with their providers. `http://localhost:5173/oauth/callback` is the later API-to-frontend destination and must not be entered as either provider callback.
+
+The callback sent by the API is built from `AppUrls:ApiBaseUrl` plus the provider's `CallbackPath`. The provider's registered callback must match that resulting URI exactly (scheme, host, port, and path). When testing on a physical phone, `localhost` refers to the phone, not the development computer; use a public HTTPS API host or HTTPS development tunnel and set `AppUrls:ApiBaseUrl` to that host. Register the resulting public callbacks in both provider consoles. Do not use a wildcard callback.
 
 ## Configuration keys
 
@@ -33,6 +35,8 @@ Set provider credentials with .NET User Secrets for local development, or the eq
 | `Auth:GitHub:CallbackPath` | `Auth__GitHub__CallbackPath` | API callback path, default `/api/Identity/Auth/github/callback` |
 
 The callback paths are optional and normally should stay at their defaults. The API requires an HTTPS `AppUrls:ApiBaseUrl`. It does not enable a provider scheme until both of that provider's credentials are set. No OAuth secret or client ID is committed in `appsettings.json`.
+
+ASP.NET Core does not load a repository `.env` file by itself. For a local run, use the documented .NET User Secrets keys or export the documented `Auth__...` / `AppUrls__...` environment variables into the API process. The repository's `.env` uses names such as `APP_API_BASE_URL`; unless the hosting setup explicitly maps those names, they do not configure this API. Do not use a private `.local` hostname as Google's authorized redirect URI; use the local `localhost` callback for a browser-based local run, or a publicly reachable HTTPS API hostname for mobile/production testing.
 
 Example local setup from the repository root:
 
@@ -55,6 +59,8 @@ Do not place secrets in frontend code, responses, source control, or logs.
 3. Add the exact Google callback URL above to **Authorized redirect URIs**.
 4. Store the resulting client ID and secret in the API configuration keys above.
 
+If Google reports `redirect_uri_mismatch`, inspect the authorization request URL in the browser address bar and decode its `redirect_uri` parameter. Add that exact value under **Authorized redirect URIs** for the same Google Web application client ID configured in the API. Scheme, host, path, and trailing slash must match.
+
 See [Google's web server OAuth guide](https://developers.google.com/identity/protocols/oauth2/web-server).
 
 ### GitHub
@@ -63,6 +69,8 @@ See [Google's web server OAuth guide](https://developers.google.com/identity/pro
 2. Set its homepage to the actual frontend base URL.
 3. Set **Authorization callback URL** to the exact GitHub callback URL above.
 4. Generate a client secret and store the ID and secret in the API configuration keys above.
+
+If GitHub reports that `redirect_uri` is not associated with the application, inspect the authorization request URL and compare its decoded `redirect_uri` parameter with **Authorization callback URL** in the same GitHub OAuth App whose client ID is configured in the API. The API callback path is normally `/api/Identity/Auth/github/callback`; the frontend/deep-link callback is not the GitHub callback.
 
 See [GitHub's OAuth App setup guide](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app).
 

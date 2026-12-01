@@ -430,7 +430,15 @@ public sealed class AdminStudentServiceTests
                 Users, studentProfiles, teams, teamMembers, projects, emailSender,
                 realRefreshTokens, configuration);
             Teams = new TeamService(teams, teamMembers, studentProfiles);
-            Proposals = new ProjectProposalService(projects, studentProfiles, teamMembers);
+            Proposals = new ProjectProposalService(
+                projects,
+                studentProfiles,
+                teamMembers,
+                new Repository<SupervisorProfile>(db),
+                new AdminSupervisorService(
+                    new Repository<SupervisorProfile>(db),
+                    projects,
+                    new Repository<AuditLog>(db)));
         }
 
         public static async Task<Fixture> CreateAsync()

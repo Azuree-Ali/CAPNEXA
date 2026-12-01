@@ -17,6 +17,11 @@
 # Scratch SQL query files
 SQLQuery*.sql
 
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+
 # OS
 .DS_Store
 Thumbs.db
