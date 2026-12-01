@@ -11,4 +11,3 @@ Future<void> main() async {
   ServiceLocator.setup(); // swap mock services for API services here
   runApp(const CapNexaApp());
 } 
- 

@@ -13,7 +13,7 @@ class AppConstants {
   /// Placeholder for the future ASP.NET Core Web API.
   static const apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://api.capnexa.local',
+    defaultValue: 'https://f74xqx94-7072.eun1.devtunnels.ms',
   );
 
   /// Simulated network latency used by the mock services.

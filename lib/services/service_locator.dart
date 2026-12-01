@@ -46,7 +46,7 @@ class ServiceLocator {
 
   /// true = بيانات وهمية، false = الباك اند الحقيقي
   static const bool _mockAuth = false; 
-  static const bool _mockHome = false;
+  static const bool _mockHome = true;
   static const bool _mockMilestones = false;
   static const bool _mockTeam = false;
   static const bool _mockProjects = false;
