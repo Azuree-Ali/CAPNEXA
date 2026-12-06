@@ -318,7 +318,7 @@ Every successful decision writes an audit row with action `ProposalApproved` or 
 
 ### Admin supervisor assignment
 
-These endpoints are Admin only. A `supervisorId` is a `SupervisorProfile` id (the value stored on `Project.SupervisorId`), not a user id. Only accounts that have a supervisor profile are returned here. `assignedProjectsCount` is the number of projects whose `SupervisorId` equals that profile id, and `availableCapacity` is `max(0, maxProjects - assignedProjectsCount)`. A supervisor with `maxProjects = 0` has no capacity. The Admin can change only `maxProjects`; account and other profile fields are read-only in this feature. Supervisor accounts and profiles are created by a separate feature, so the list is normally empty until then.
+These endpoints are Admin only. A `supervisorId` is a `SupervisorProfile` id (the value stored on `Project.SupervisorId`), not a user id. Supervisor list/detail/capacity/assignment endpoints only apply to users who currently have the `Supervisor` role; a `SupervisorProfile` whose user is no longer in the Supervisor role is treated as not found (`supervisor_not_found`). `assignedProjectsCount` is the number of projects whose `SupervisorId` equals that profile id, and `availableCapacity` is `max(0, maxProjects - assignedProjectsCount)`. A supervisor with `maxProjects = 0` has no capacity. The Admin can change only `maxProjects`; account and other profile fields are read-only in this feature.
 
 #### List supervisors
 
@@ -511,6 +511,123 @@ Rules are evaluated in this order:
 - `400 {"code":"invalid_supervisor_payload","message":"supervisorId is required and must be at least 1."}`
 
 A new assignment writes audit action `SupervisorAssigned`; moving a project from another supervisor writes `SupervisorReassigned`. Both use entity `Project` and the Admin id from the token.
+
+### Admin staff role management
+
+These endpoints are Admin only and manage existing Admin/Supervisor role changes. The `userId` is the ASP.NET Identity user id. Only `Admin` and `Supervisor` are valid roles.
+
+#### Update staff role
+
+`PUT /api/Admin/Staff/{userId}/role`
+
+```json
+{
+  "role": "Admin",
+  "supervisorProfile": {
+    "department": "Computer Science",
+    "specialization": "AI",
+    "researchInterests": "Machine learning",
+    "maxProjects": 4
+  }
+}
+```
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `role` | string | Yes | Case-insensitive `Admin` or `Supervisor` |
+| `supervisorProfile` | object | Conditional | Required only when demoting an Admin who has no existing `SupervisorProfile` to `Supervisor` |
+| `supervisorProfile.department` | string | Conditional | Required, trimmed, max 200 characters when `supervisorProfile` is required |
+| `supervisorProfile.specialization` | string | No | Trimmed, max 200 characters when provided |
+| `supervisorProfile.researchInterests` | string | No | Trimmed, max 2000 characters when provided |
+| `supervisorProfile.maxProjects` | int | Conditional | 0 to 20 when `supervisorProfile` is required |
+
+Success returns `200`:
+
+```json
+{
+  "userId": "6f1a...",
+  "email": "staff@example.edu",
+  "firstName": "Sara",
+  "lastName": "Hassan",
+  "isActive": true,
+  "role": "Supervisor",
+  "supervisorId": 3,
+  "supervisor": {
+    "supervisorId": 3,
+    "userId": "6f1a...",
+    "firstName": "Sara",
+    "lastName": "Hassan",
+    "email": "staff@example.edu",
+    "isActive": true,
+    "department": "Computer Science",
+    "specialization": "AI",
+    "researchInterests": "Machine learning",
+    "maxProjects": 4,
+    "assignedProjectsCount": 0,
+    "availableCapacity": 4,
+    "assignedProjects": []
+  }
+}
+```
+
+Rules and responses:
+
+- `404 {"code":"user_not_found","message":"The user was not found."}` when the target user does not exist.
+- `409 {"code":"user_not_staff","message":"Only Admin and Supervisor accounts can have their role changed."}` when the target is not currently an Admin or Supervisor.
+- `400 {"code":"invalid_role","message":"Role must be Admin or Supervisor."}` for invalid role values.
+- `409 {"code":"cannot_change_own_role","message":"You cannot change your own role."}`.
+- If the requested role is the same as the current role, returns `200` with the current state and does not revoke tokens or write an audit row. Any `supervisorProfile` payload is ignored in this no-op case.
+- `409 {"code":"user_inactive","message":"The user account is inactive."}`.
+- `409 {"code":"protected_admin","message":"The seeded admin account cannot have its role changed."}` for the configured seed admin.
+- Supervisor -> Admin: `409 {"code":"supervisor_has_assigned_projects","message":"The supervisor cannot be changed to Admin while assigned to projects."}` when the supervisor still has assigned projects. On success, the Supervisor role is removed, Admin is added, the existing `SupervisorProfile` row is kept unchanged, refresh tokens are revoked, and `UserPromotedToAdmin` is written (`EntityName` = `ApplicationUser`, `EntityId` = target user id).
+- Admin -> Supervisor: `409 {"code":"last_admin_cannot_be_demoted","message":"The last active admin cannot be changed to Supervisor."}` if demoting the active Admin would leave zero active Admins.
+- Admin -> Supervisor without an existing `SupervisorProfile`: requires `supervisorProfile`; missing payload returns `400 {"code":"supervisor_profile_required","message":"Supervisor profile data is required to change an Admin without a supervisor profile to Supervisor."}` and invalid payload returns `400 {"code":"invalid_supervisor_profile","message":"..."}` with a field-specific message.
+- Admin -> Supervisor with an existing `SupervisorProfile`: reuses the existing profile unchanged and ignores any `supervisorProfile` payload.
+- On a successful Admin -> Supervisor change, Admin is removed, Supervisor is added, refresh tokens are revoked, and `AdminDemotedToSupervisor` is written (`EntityName` = `ApplicationUser`, `EntityId` = target user id). When a profile is created, the audit description includes only the created `MaxProjects` value.
+- `400 {"code":"invalid_role_payload","message":"Role is required."}` when the request body is missing or role is missing.
+- `500 {"code":"staff_role_update_failed","message":"The staff role update could not be completed."}` when the operation fails.
+
+The role change, any supervisor profile creation, refresh-token revocation, and audit write are performed atomically.
+
+#### List admins
+
+`GET /api/Admin/Staff/admins`
+
+| Query | Type | Default | Rules |
+|---|---|---|---|
+| `search` | string | none | Case-insensitive contains match on first name, last name, and email; LIKE wildcards are escaped |
+| `isActive` | bool | none | Filters on account status |
+| `page` | int | 1 | Must be at least 1 |
+| `pageSize` | int | 20 | 1 to 100 |
+
+Returns only users who currently have the `Admin` role. Results are ordered by last name, first name, then user id.
+
+```json
+{
+  "items": [
+    {
+      "userId": "6f1a...",
+      "email": "admin@example.edu",
+      "firstName": "Seed",
+      "lastName": "Admin",
+      "isActive": true,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "isSeedAdmin": true,
+      "isCurrentUser": false,
+      "hasSupervisorProfile": false
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
+Errors:
+
+- `400 {"code":"invalid_pagination","message":"Page must be at least 1 and pageSize must be between 1 and 100."}`
+- `500 {"code":"staff_list_failed","message":"The admin staff list could not be loaded."}`
 
 ### Sample endpoint
 
@@ -842,7 +959,7 @@ Returns the same item contract as the list endpoint. Missing rows return `404 {"
 
 `GET /api/Admin/AuditLogs/actions`
 
-Returns exactly the 18 general audit actions in a stable order, grouped for dashboard filters. This route is not captured by the numeric detail route.
+Returns exactly the 20 general audit actions in a stable order, grouped for dashboard filters. This route is not captured by the numeric detail route.
 
 ```json
 {
@@ -854,6 +971,8 @@ Returns exactly the 18 general audit actions in a stable order, grouped for dash
     { "action": "SupervisorCapacityUpdated", "group": "Admin" },
     { "action": "SupervisorAssigned", "group": "Admin" },
     { "action": "SupervisorReassigned", "group": "Admin" },
+    { "action": "UserPromotedToAdmin", "group": "Admin" },
+    { "action": "AdminDemotedToSupervisor", "group": "Admin" },
     { "action": "StudentProfileUpdated", "group": "StudentAccount" },
     { "action": "PasswordChanged", "group": "StudentAccount" },
     { "action": "AcademicProfileCompleted", "group": "StudentAccount" },
