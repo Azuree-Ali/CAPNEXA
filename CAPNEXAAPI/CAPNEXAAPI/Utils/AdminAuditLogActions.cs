@@ -11,6 +11,8 @@ public static class AdminAuditLogActions
     public const string SupervisorCapacityUpdated = "SupervisorCapacityUpdated";
     public const string SupervisorAssigned = "SupervisorAssigned";
     public const string SupervisorReassigned = "SupervisorReassigned";
+    public const string UserPromotedToAdmin = "UserPromotedToAdmin";
+    public const string AdminDemotedToSupervisor = "AdminDemotedToSupervisor";
     public const string StudentProfileUpdated = "StudentProfileUpdated";
     public const string PasswordChanged = "PasswordChanged";
     public const string AcademicProfileCompleted = "AcademicProfileCompleted";
@@ -36,6 +38,8 @@ public static class AdminAuditLogActions
         new(SupervisorCapacityUpdated, AdminGroup),
         new(SupervisorAssigned, AdminGroup),
         new(SupervisorReassigned, AdminGroup),
+        new(UserPromotedToAdmin, AdminGroup),
+        new(AdminDemotedToSupervisor, AdminGroup),
         new(StudentProfileUpdated, StudentAccountGroup),
         new(PasswordChanged, StudentAccountGroup),
         new(AcademicProfileCompleted, StudentAccountGroup),
