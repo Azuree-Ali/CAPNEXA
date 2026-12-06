@@ -488,4 +488,35 @@ public sealed class AdminProjectAssignmentServiceTests
         Assert.Null(stored.SupervisorId);
         Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
     }
+
+    [Fact]
+    public async Task AssignSupervisor_ProfileExistsButUserNotInSupervisorRole_ReturnsNotFound()
+    {
+        await using var fixture = await AdminSupervisorAssignmentFixture.CreateAsync();
+        var admin = await fixture.CreateAdminAsync();
+        var supervisor = await fixture.CreateSupervisorAsync(
+            "demoted-assign@example.com", "Drew", "Assign", 2);
+        var team = await fixture.CreateTeamAsync("Role Team", "ROLE0001");
+        var project = await fixture.CreateProjectAsync(
+            team, "Project role", ProjectStatuses.Approved,
+            DateTime.UtcNow.AddDays(-2), DateTime.UtcNow.AddDays(-1));
+
+        var role = await fixture.Db.Roles.SingleAsync(r => r.Name == CAPNEXAAPI.Utils.CD.SUPERVISOR_ROLE);
+        var link = await fixture.Db.UserRoles.SingleAsync(ur => ur.UserId == supervisor.UserId && ur.RoleId == role.Id);
+        fixture.Db.UserRoles.Remove(link);
+        await fixture.Db.SaveChangesAsync();
+
+        var result = await fixture.AssignmentService.AssignSupervisorAsync(
+            admin.Id,
+            project.Id,
+            new AssignSupervisorDto { SupervisorId = supervisor.Id });
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(AdminProjectAssignmentError.NotFound, result.Error);
+        Assert.Equal("supervisor_not_found", result.ErrorCode);
+
+        var stored = await fixture.Db.Projects.AsNoTracking().SingleAsync(item => item.Id == project.Id);
+        Assert.Null(stored.SupervisorId);
+        Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
+    }
 }

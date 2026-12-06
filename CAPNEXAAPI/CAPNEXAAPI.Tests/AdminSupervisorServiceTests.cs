@@ -480,4 +480,50 @@ public sealed class AdminSupervisorServiceTests
         Assert.Equal(5, stored.MaxProjects);
         Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
     }
+
+    [Fact]
+    public async Task GetSupervisor_UserNotInSupervisorRole_ReturnsNotFound()
+    {
+        await using var fixture = await AdminSupervisorAssignmentFixture.CreateAsync();
+        var supervisor = await fixture.CreateSupervisorAsync(
+            "demoted@example.com", "Dana", "Demoted", 2);
+
+        var role = await fixture.Db.Roles.SingleAsync(r => r.Name == CAPNEXAAPI.Utils.CD.SUPERVISOR_ROLE);
+        var link = await fixture.Db.UserRoles.SingleAsync(ur => ur.UserId == supervisor.UserId && ur.RoleId == role.Id);
+        fixture.Db.UserRoles.Remove(link);
+        await fixture.Db.SaveChangesAsync();
+
+        var result = await fixture.SupervisorService.GetSupervisorAsync(supervisor.Id);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(AdminSupervisorError.NotFound, result.Error);
+        Assert.Equal("supervisor_not_found", result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task UpdateMaxProjects_UserNotInSupervisorRole_ReturnsNotFoundWithoutAudit()
+    {
+        await using var fixture = await AdminSupervisorAssignmentFixture.CreateAsync();
+        var admin = await fixture.CreateAdminAsync();
+        var supervisor = await fixture.CreateSupervisorAsync(
+            "demoted2@example.com", "Drew", "Demoted", 4);
+
+        var role = await fixture.Db.Roles.SingleAsync(r => r.Name == CAPNEXAAPI.Utils.CD.SUPERVISOR_ROLE);
+        var link = await fixture.Db.UserRoles.SingleAsync(ur => ur.UserId == supervisor.UserId && ur.RoleId == role.Id);
+        fixture.Db.UserRoles.Remove(link);
+        await fixture.Db.SaveChangesAsync();
+
+        var result = await fixture.SupervisorService.UpdateMaxProjectsAsync(
+            admin.Id,
+            supervisor.Id,
+            new UpdateSupervisorCapacityDto { MaxProjects = 1 });
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(AdminSupervisorError.NotFound, result.Error);
+        Assert.Equal("supervisor_not_found", result.ErrorCode);
+
+        var stored = await fixture.Db.SupervisorProfiles.AsNoTracking().SingleAsync(item => item.Id == supervisor.Id);
+        Assert.Equal(4, stored.MaxProjects);
+        Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());
+    }
 }

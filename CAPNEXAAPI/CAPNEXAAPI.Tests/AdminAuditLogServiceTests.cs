@@ -264,7 +264,7 @@ public sealed class AdminAuditLogServiceTests
     }
 
     [Fact]
-    public async Task GetActions_ReturnsEighteenUniqueActionsWithStableGroups()
+    public async Task GetActions_ReturnsTwentyUniqueActionsWithStableGroups()
     {
         await using var fixture = await AdminAuditLogFixture.CreateAsync();
 
@@ -272,16 +272,16 @@ public sealed class AdminAuditLogServiceTests
 
         Assert.True(result.Succeeded);
         var actions = result.Value!.Actions;
-        Assert.Equal(18, actions.Count);
-        Assert.Equal(18, actions.Select(item => item.Action).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(20, actions.Count);
+        Assert.Equal(20, actions.Select(item => item.Action).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(
-            "StudentActivated,StudentDeactivated,ProposalApproved,ProposalRejected,SupervisorCapacityUpdated,SupervisorAssigned,SupervisorReassigned,StudentProfileUpdated,PasswordChanged,AcademicProfileCompleted,EmailChangeRequested,EmailChanged,TeamCreated,TeamJoined,TeamLeft,ProjectProposalCreated,ProjectProposalUpdated,ProjectProposalSubmitted",
+            "StudentActivated,StudentDeactivated,ProposalApproved,ProposalRejected,SupervisorCapacityUpdated,SupervisorAssigned,SupervisorReassigned,UserPromotedToAdmin,AdminDemotedToSupervisor,StudentProfileUpdated,PasswordChanged,AcademicProfileCompleted,EmailChangeRequested,EmailChanged,TeamCreated,TeamJoined,TeamLeft,ProjectProposalCreated,ProjectProposalUpdated,ProjectProposalSubmitted",
             string.Join(",", actions.Select(item => item.Action)));
         Assert.Equal("Admin", actions[0].Group);
-        Assert.Equal("StudentAccount", actions[7].Group);
-        Assert.Equal("TeamsAndProposals", actions[12].Group);
+        Assert.Equal("StudentAccount", actions[9].Group);
+        Assert.Equal("TeamsAndProposals", actions[14].Group);
         Assert.Equal(
-            18,
+            20,
             AdminAuditLogActions.All.Count(item => AdminAuditLogActions.IsKnown(item.Action)));
     }
 

@@ -2,6 +2,8 @@ using CAPNEXAAPI.DataAccess;
 using CAPNEXAAPI.Models;
 using CAPNEXAAPI.Repositories;
 using CAPNEXAAPI.Services;
+using CAPNEXAAPI.Utils;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,12 +30,16 @@ internal sealed class AdminSupervisorAssignmentFixture : IAsyncDisposable
         SupervisorService = new AdminSupervisorService(
             new Repository<SupervisorProfile>(db),
             new Repository<Project>(db),
-            new Repository<AuditLog>(db));
+            new Repository<AuditLog>(db),
+            new Repository<IdentityUserRole<string>>(db),
+            new Repository<IdentityRole>(db));
         AssignmentService = new AdminProjectAssignmentService(
             new Repository<Project>(db),
             new Repository<SupervisorProfile>(db),
             new Repository<TeamMember>(db),
-            new Repository<AuditLog>(db));
+            new Repository<AuditLog>(db),
+            new Repository<IdentityUserRole<string>>(db),
+            new Repository<IdentityRole>(db));
     }
 
     public static async Task<AdminSupervisorAssignmentFixture> CreateAsync()
@@ -47,6 +53,43 @@ internal sealed class AdminSupervisorAssignmentFixture : IAsyncDisposable
         var db = provider.GetRequiredService<ApplicationDbContext>();
         await db.Database.EnsureCreatedAsync();
         return new AdminSupervisorAssignmentFixture(connection, provider, db);
+    }
+
+    public async Task EnsureRoleAsync(string roleName)
+    {
+        var normalized = roleName.ToUpperInvariant();
+        var exists = await Db.Roles.AnyAsync(role => role.NormalizedName == normalized);
+        if (exists)
+            return;
+
+        Db.Roles.Add(new IdentityRole
+        {
+            Id = Guid.NewGuid().ToString(),
+            Name = roleName,
+            NormalizedName = normalized,
+            ConcurrencyStamp = Guid.NewGuid().ToString()
+        });
+        await Db.SaveChangesAsync();
+    }
+
+    public async Task AddUserToRoleAsync(string userId, string roleName)
+    {
+        await EnsureRoleAsync(roleName);
+        var roleId = await Db.Roles
+            .Where(role => role.NormalizedName == roleName.ToUpperInvariant())
+            .Select(role => role.Id)
+            .SingleAsync();
+
+        var exists = await Db.UserRoles.AnyAsync(link => link.UserId == userId && link.RoleId == roleId);
+        if (exists)
+            return;
+
+        Db.UserRoles.Add(new IdentityUserRole<string>
+        {
+            UserId = userId,
+            RoleId = roleId
+        });
+        await Db.SaveChangesAsync();
     }
 
     public async Task<ApplicationUser> CreateAdminAsync(string email = "admin@example.com")
@@ -85,6 +128,8 @@ internal sealed class AdminSupervisorAssignmentFixture : IAsyncDisposable
         };
         Db.Users.Add(user);
         await Db.SaveChangesAsync();
+
+        await AddUserToRoleAsync(user.Id, CD.SUPERVISOR_ROLE);
 
         var profile = new SupervisorProfile
         {
