@@ -2,6 +2,8 @@ using CAPNEXAAPI.DTOs.Request;
 using CAPNEXAAPI.DTOs.Response;
 using CAPNEXAAPI.Models;
 using CAPNEXAAPI.Repositories;
+using CAPNEXAAPI.Utils;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace CAPNEXAAPI.Services;
@@ -16,17 +18,23 @@ public sealed class AdminProjectAssignmentService : IAdminProjectAssignmentServi
     private readonly IRepository<SupervisorProfile> _supervisors;
     private readonly IRepository<TeamMember> _members;
     private readonly IRepository<AuditLog> _auditLogs;
+    private readonly IRepository<IdentityUserRole<string>> _userRoles;
+    private readonly IRepository<IdentityRole> _roles;
 
     public AdminProjectAssignmentService(
         IRepository<Project> projects,
         IRepository<SupervisorProfile> supervisors,
         IRepository<TeamMember> members,
-        IRepository<AuditLog> auditLogs)
+        IRepository<AuditLog> auditLogs,
+        IRepository<IdentityUserRole<string>> userRoles,
+        IRepository<IdentityRole> roles)
     {
         _projects = projects;
         _supervisors = supervisors;
         _members = members;
         _auditLogs = auditLogs;
+        _userRoles = userRoles;
+        _roles = roles;
     }
 
     public async Task<AdminProjectAssignmentResult<AdminUnassignedProjectListDto>>
@@ -130,6 +138,14 @@ public sealed class AdminProjectAssignmentService : IAdminProjectAssignmentServi
             IsTracking: false);
 
         if (supervisor is null)
+            return Failure<AdminProjectAssignmentDto>(
+                AdminProjectAssignmentError.NotFound,
+                "supervisor_not_found");
+
+        var isSupervisorRole = await _supervisors.GetQueryable()
+            .WhereUserIsInSupervisorRole(_userRoles.GetQueryable(), _roles.GetQueryable())
+            .AnyAsync(item => item.Id == supervisorId);
+        if (!isSupervisorRole)
             return Failure<AdminProjectAssignmentDto>(
                 AdminProjectAssignmentError.NotFound,
                 "supervisor_not_found");

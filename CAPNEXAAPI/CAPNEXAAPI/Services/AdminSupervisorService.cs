@@ -2,6 +2,8 @@ using CAPNEXAAPI.DTOs.Request;
 using CAPNEXAAPI.DTOs.Response;
 using CAPNEXAAPI.Models;
 using CAPNEXAAPI.Repositories;
+using CAPNEXAAPI.Utils;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace CAPNEXAAPI.Services;
@@ -16,15 +18,21 @@ public sealed class AdminSupervisorService : IAdminSupervisorService
     private readonly IRepository<SupervisorProfile> _supervisors;
     private readonly IRepository<Project> _projects;
     private readonly IRepository<AuditLog> _auditLogs;
+    private readonly IRepository<IdentityUserRole<string>> _userRoles;
+    private readonly IRepository<IdentityRole> _roles;
 
     public AdminSupervisorService(
         IRepository<SupervisorProfile> supervisors,
         IRepository<Project> projects,
-        IRepository<AuditLog> auditLogs)
+        IRepository<AuditLog> auditLogs,
+        IRepository<IdentityUserRole<string>> userRoles,
+        IRepository<IdentityRole> roles)
     {
         _supervisors = supervisors;
         _projects = projects;
         _auditLogs = auditLogs;
+        _userRoles = userRoles;
+        _roles = roles;
     }
 
     public async Task<AdminSupervisorResult<AdminSupervisorListDto>> GetSupervisorsAsync(
@@ -35,7 +43,8 @@ public sealed class AdminSupervisorService : IAdminSupervisorService
                 AdminSupervisorError.InvalidRequest,
                 "invalid_pagination");
 
-        var supervisors = _supervisors.GetQueryable();
+        var supervisors = _supervisors.GetQueryable()
+            .WhereUserIsInSupervisorRole(_userRoles.GetQueryable(), _roles.GetQueryable());
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -132,6 +141,14 @@ public sealed class AdminSupervisorService : IAdminSupervisorService
                 AdminSupervisorError.NotFound,
                 "supervisor_not_found");
 
+        var isSupervisorRole = await _supervisors.GetQueryable()
+            .WhereUserIsInSupervisorRole(_userRoles.GetQueryable(), _roles.GetQueryable())
+            .AnyAsync(item => item.Id == supervisorId);
+        if (!isSupervisorRole)
+            return Failure<AdminSupervisorDetailDto>(
+                AdminSupervisorError.NotFound,
+                "supervisor_not_found");
+
         return Success(await BuildDetailAsync(supervisor));
     }
 
@@ -145,6 +162,14 @@ public sealed class AdminSupervisorService : IAdminSupervisorService
             [item => item.User]);
 
         if (supervisor is null)
+            return Failure<AdminSupervisorDetailDto>(
+                AdminSupervisorError.NotFound,
+                "supervisor_not_found");
+
+        var isSupervisorRole = await _supervisors.GetQueryable()
+            .WhereUserIsInSupervisorRole(_userRoles.GetQueryable(), _roles.GetQueryable())
+            .AnyAsync(item => item.Id == supervisorId);
+        if (!isSupervisorRole)
             return Failure<AdminSupervisorDetailDto>(
                 AdminSupervisorError.NotFound,
                 "supervisor_not_found");
