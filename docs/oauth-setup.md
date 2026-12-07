@@ -33,6 +33,11 @@ Set provider credentials with .NET User Secrets for local development, or the eq
 | `Frontend:OAuthCallbackUrl` | `Frontend__OAuthCallbackUrl` | Optional absolute Flutter deep-link callback URL, e.g. `capnexa://oauth/callback` |
 | `Auth:Google:CallbackPath` | `Auth__Google__CallbackPath` | API callback path, default `/api/Identity/Auth/google/callback` |
 | `Auth:GitHub:CallbackPath` | `Auth__GitHub__CallbackPath` | API callback path, default `/api/Identity/Auth/github/callback` |
+| `Jwt:Key` | `Jwt__Key` | JWT signing key; keep it at least 32 characters |
+| `EmailSettings:Email` | `EmailSettings__Email` | Sender email address for API messages |
+| `EmailSettings:Password` | `EmailSettings__Password` | SMTP/app password for the sender account |
+| `SeedAdmin:Email` | `SeedAdmin__Email` | Optional development seed-admin account |
+| `SeedAdmin:Password` | `SeedAdmin__Password` | Optional development seed-admin password |
 
 The callback paths are optional and normally should stay at their defaults. The API requires an HTTPS `AppUrls:ApiBaseUrl`. It does not enable a provider scheme until both of that provider's credentials are set. No OAuth secret or client ID is committed in `appsettings.json`.
 
@@ -46,9 +51,14 @@ dotnet user-secrets set 'Auth:Google:ClientId' '<Google client ID>' --project $p
 dotnet user-secrets set 'Auth:Google:ClientSecret' '<Google client secret>' --project $project
 dotnet user-secrets set 'Auth:GitHub:ClientId' '<GitHub client ID>' --project $project
 dotnet user-secrets set 'Auth:GitHub:ClientSecret' '<GitHub client secret>' --project $project
+dotnet user-secrets set 'Jwt:Key' '<random key of at least 32 characters>' --project $project
+dotnet user-secrets set 'EmailSettings:Email' '<sender email>' --project $project
+dotnet user-secrets set 'EmailSettings:Password' '<SMTP or app password>' --project $project
+dotnet user-secrets set 'SeedAdmin:Email' '<admin email>' --project $project
+dotnet user-secrets set 'SeedAdmin:Password' '<strong admin password>' --project $project
 ```
 
-Do not place secrets in frontend code, responses, source control, or logs.
+The repository does not contain these values in its appsettings files. Local development reads them from .NET User Secrets; deployments should provide the matching environment variables or use their hosting platform's secret store. Do not place secrets in frontend code, responses, source control, or logs.
 
 ## Register the providers
 
