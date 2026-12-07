@@ -41,51 +41,7 @@ public sealed class AdminStaffRoleServiceTests
     }
 
     [Fact]
-    public async Task UpdateRole_AdminToSupervisor_NoProfile_CreatesProfileAndWritesAudit()
-    {
-        await using var fixture = await Fixture.CreateAsync();
-        var admin = await fixture.CreateAdminAsync("seed-admin@example.com", "Seed", "Admin", isSeed: true);
-        var target = await fixture.CreateAdminAsync("target-admin@example.com", "Tara", "Target");
-        var token = fixture.AddRefreshToken(target.Id);
-
-        var result = await fixture.Service.UpdateRoleAsync(admin.Id, target.Id, new UpdateStaffRoleDto
-        {
-            Role = CD.SUPERVISOR_ROLE,
-            SupervisorProfile = new CreateSupervisorProfileDto { Department = "Computer Science", Specialization = "AI", ResearchInterests = "ML", MaxProjects = 4 }
-        });
-
-        Assert.True(result.Succeeded);
-        Assert.Equal(CD.SUPERVISOR_ROLE, result.Value!.Role);
-        Assert.Equal(4, result.Value.Supervisor!.MaxProjects);
-        Assert.Equal(0, result.Value.Supervisor.AssignedProjectsCount);
-        Assert.Equal(4, result.Value.Supervisor.AvailableCapacity);
-        var profile = await fixture.Db.SupervisorProfiles.SingleAsync(p => p.UserId == target.Id);
-        Assert.Equal("Computer Science", profile.Department);
-        var audit = await fixture.Db.AuditLogs.SingleAsync();
-        Assert.Equal(AdminAuditLogActions.AdminDemotedToSupervisor, audit.Action);
-        Assert.Contains("MaxProjects 4", audit.Description!);
-        Assert.DoesNotContain("Computer Science", audit.Description!, StringComparison.OrdinalIgnoreCase);
-        Assert.NotNull((await fixture.Db.RefreshTokens.SingleAsync(t => t.Id == token.Id)).RevokedAtUtc);
-    }
-
-    [Fact]
-    public async Task UpdateRole_AdminToSupervisor_MissingOrInvalidProfile_Returns400NoChanges()
-    {
-        await using var fixture = await Fixture.CreateAsync();
-        var admin = await fixture.CreateAdminAsync("seed-admin@example.com", "Seed", "Admin", isSeed: true);
-        var target = await fixture.CreateAdminAsync("target-admin@example.com", "Tara", "Target");
-
-        var missing = await fixture.Service.UpdateRoleAsync(admin.Id, target.Id, new UpdateStaffRoleDto { Role = CD.SUPERVISOR_ROLE });
-        Assert.Equal("supervisor_profile_required", missing.ErrorCode);
-        var invalid = await fixture.Service.UpdateRoleAsync(admin.Id, target.Id, new UpdateStaffRoleDto { Role = CD.SUPERVISOR_ROLE, SupervisorProfile = new CreateSupervisorProfileDto { Department = " ", MaxProjects = 21 } });
-        Assert.Equal("invalid_supervisor_profile", invalid.ErrorCode);
-        Assert.True(await fixture.Users.IsInRoleAsync(target, CD.ADMIN_ROLE));
-        Assert.Empty(await fixture.Db.SupervisorProfiles.ToListAsync());
-        Assert.Empty(await fixture.Db.AuditLogs.ToListAsync());
-    }
-
-    [Fact]
-    public async Task UpdateRole_AdminToSupervisor_ExistingProfile_Reused_PayloadIgnored()
+    public async Task UpdateRole_AdminToSupervisor_ExistingProfile_ReusesProfileAndWritesAudit()
     {
         await using var fixture = await Fixture.CreateAsync();
         var admin = await fixture.CreateAdminAsync("seed-admin@example.com", "Seed", "Admin", isSeed: true);
@@ -93,13 +49,59 @@ public sealed class AdminStaffRoleServiceTests
         fixture.Db.SupervisorProfiles.Add(new SupervisorProfile { UserId = target.Id, Department = "Old", Specialization = "OldS", ResearchInterests = "OldR", MaxProjects = 2 });
         await fixture.Db.SaveChangesAsync();
         var profileId = (await fixture.Db.SupervisorProfiles.SingleAsync()).Id;
+        var token = fixture.AddRefreshToken(target.Id);
 
-        var result = await fixture.Service.UpdateRoleAsync(admin.Id, target.Id, new UpdateStaffRoleDto { Role = CD.SUPERVISOR_ROLE, SupervisorProfile = new CreateSupervisorProfileDto { Department = "New", MaxProjects = 9 } });
+        var result = await fixture.Service.UpdateRoleAsync(admin.Id, target.Id, new UpdateStaffRoleDto { Role = CD.SUPERVISOR_ROLE });
+
         Assert.True(result.Succeeded);
+        Assert.Equal(CD.SUPERVISOR_ROLE, result.Value!.Role);
+        Assert.Equal(profileId, result.Value.SupervisorId);
+        Assert.NotNull(result.Value.Supervisor);
+        Assert.Equal("Old", result.Value.Supervisor!.Department);
+        Assert.Equal("OldS", result.Value.Supervisor.Specialization);
+        Assert.Equal("OldR", result.Value.Supervisor.ResearchInterests);
+        Assert.Equal(2, result.Value.Supervisor.MaxProjects);
+        Assert.Equal(0, result.Value.Supervisor.AssignedProjectsCount);
+        Assert.Equal(2, result.Value.Supervisor.AvailableCapacity);
+
         var profile = await fixture.Db.SupervisorProfiles.SingleAsync();
         Assert.Equal(profileId, profile.Id);
         Assert.Equal("Old", profile.Department);
+        Assert.Equal("OldS", profile.Specialization);
+        Assert.Equal("OldR", profile.ResearchInterests);
         Assert.Equal(2, profile.MaxProjects);
+        Assert.Single(await fixture.Db.SupervisorProfiles.Where(p => p.UserId == target.Id).ToListAsync());
+
+        Assert.True(await fixture.Users.IsInRoleAsync(target, CD.SUPERVISOR_ROLE));
+        Assert.False(await fixture.Users.IsInRoleAsync(target, CD.ADMIN_ROLE));
+        Assert.NotNull((await fixture.Db.RefreshTokens.SingleAsync(t => t.Id == token.Id)).RevokedAtUtc);
+
+        var audit = await fixture.Db.AuditLogs.SingleAsync();
+        Assert.Equal(AdminAuditLogActions.AdminDemotedToSupervisor, audit.Action);
+        Assert.Equal(admin.Id, audit.UserId);
+        Assert.Equal("ApplicationUser", audit.EntityName);
+        Assert.Equal(target.Id, audit.EntityId);
+        Assert.Equal("Role changed from Admin to Supervisor.", audit.Description);
+    }
+
+    [Fact]
+    public async Task UpdateRole_AdminToSupervisor_NoProfile_ReturnsConflictNoChanges()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var admin = await fixture.CreateAdminAsync("seed-admin@example.com", "Seed", "Admin", isSeed: true);
+        var target = await fixture.CreateAdminAsync("target-admin@example.com", "Tara", "Target");
+        var token = fixture.AddRefreshToken(target.Id);
+
+        var result = await fixture.Service.UpdateRoleAsync(admin.Id, target.Id, new UpdateStaffRoleDto { Role = CD.SUPERVISOR_ROLE });
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(AdminStaffRoleError.Conflict, result.Error);
+        Assert.Equal("supervisor_profile_required", result.ErrorCode);
+        Assert.True(await fixture.Users.IsInRoleAsync(target, CD.ADMIN_ROLE));
+        Assert.False(await fixture.Users.IsInRoleAsync(target, CD.SUPERVISOR_ROLE));
+        Assert.Empty(await fixture.Db.SupervisorProfiles.ToListAsync());
+        Assert.Null((await fixture.Db.RefreshTokens.SingleAsync(t => t.Id == token.Id)).RevokedAtUtc);
+        Assert.Empty(await fixture.Db.AuditLogs.ToListAsync());
     }
 
     [Fact]
@@ -113,14 +115,23 @@ public sealed class AdminStaffRoleServiceTests
         Assert.Equal("invalid_role_payload", (await fixture.Service.UpdateRoleAsync(admin.Id, supervisor.Id, null)).ErrorCode);
         Assert.Equal("invalid_role", (await fixture.Service.UpdateRoleAsync(admin.Id, supervisor.Id, new UpdateStaffRoleDto { Role = "Owner" })).ErrorCode);
         Assert.Equal("user_not_found", (await fixture.Service.UpdateRoleAsync(admin.Id, "missing", new UpdateStaffRoleDto { Role = CD.ADMIN_ROLE })).ErrorCode);
-        Assert.Equal("cannot_change_own_role", (await fixture.Service.UpdateRoleAsync(admin.Id, admin.Id, new UpdateStaffRoleDto { Role = CD.SUPERVISOR_ROLE, SupervisorProfile = new CreateSupervisorProfileDto { Department = "CS", MaxProjects = 1 } })).ErrorCode);
+        Assert.Equal("cannot_change_own_role", (await fixture.Service.UpdateRoleAsync(admin.Id, admin.Id, new UpdateStaffRoleDto { Role = CD.SUPERVISOR_ROLE })).ErrorCode);
         Assert.Equal("user_not_staff", (await fixture.Service.UpdateRoleAsync(admin.Id, student.Id, new UpdateStaffRoleDto { Role = CD.ADMIN_ROLE })).ErrorCode);
 
-        // no-op (active) ignores payload and does not revoke/write audit
+        // no-op (active) does not revoke/write audit
         var token = fixture.AddRefreshToken(supervisor.Id);
-        var noop = await fixture.Service.UpdateRoleAsync(admin.Id, supervisor.Id, new UpdateStaffRoleDto { Role = CD.SUPERVISOR_ROLE, SupervisorProfile = new CreateSupervisorProfileDto { Department = "", MaxProjects = -1 } });
+        var noop = await fixture.Service.UpdateRoleAsync(admin.Id, supervisor.Id, new UpdateStaffRoleDto { Role = CD.SUPERVISOR_ROLE });
         Assert.True(noop.Succeeded);
         Assert.Null((await fixture.Db.RefreshTokens.SingleAsync(t => t.Id == token.Id)).RevokedAtUtc);
+        Assert.Empty(await fixture.Db.AuditLogs.ToListAsync());
+
+        // no-op for Admin without profile requesting Admin is still 200
+        var adminNoProfile = await fixture.CreateAdminAsync("noprof@example.com", "No", "Profile");
+        var token2 = fixture.AddRefreshToken(adminNoProfile.Id);
+        var noopAdmin = await fixture.Service.UpdateRoleAsync(admin.Id, adminNoProfile.Id, new UpdateStaffRoleDto { Role = CD.ADMIN_ROLE });
+        Assert.True(noopAdmin.Succeeded);
+        Assert.Equal(CD.ADMIN_ROLE, noopAdmin.Value!.Role);
+        Assert.Null((await fixture.Db.RefreshTokens.SingleAsync(t => t.Id == token2.Id)).RevokedAtUtc);
         Assert.Empty(await fixture.Db.AuditLogs.ToListAsync());
 
         // inactive target
@@ -142,15 +153,17 @@ public sealed class AdminStaffRoleServiceTests
         var seed = await fixture.CreateAdminAsync("seed-admin@example.com", "Seed", "Admin");
         var other = await fixture.CreateAdminAsync("other@example.com", "Other", "Admin");
 
-        var protectedResult = await fixture.Service.UpdateRoleAsync(other.Id, seed.Id, new UpdateStaffRoleDto { Role = CD.SUPERVISOR_ROLE, SupervisorProfile = new CreateSupervisorProfileDto { Department = "CS", MaxProjects = 1 } });
+        var protectedResult = await fixture.Service.UpdateRoleAsync(other.Id, seed.Id, new UpdateStaffRoleDto { Role = CD.SUPERVISOR_ROLE });
         Assert.Equal("protected_admin", protectedResult.ErrorCode);
 
         await using var fixture2 = await Fixture.CreateAsync(seedAdminEmail: "not-the-target@example.com");
         var actorAdmin = await fixture2.CreateAdminAsync("actor-admin@example.com", "Actor", "Admin");
         var soleActiveAdmin = await fixture2.CreateAdminAsync("sole-admin@example.com", "Sole", "Admin");
+        fixture2.Db.SupervisorProfiles.Add(new SupervisorProfile { UserId = soleActiveAdmin.Id, Department = "CS", MaxProjects = 1 });
+        await fixture2.Db.SaveChangesAsync();
         actorAdmin.IsActive = false;
         await fixture2.Db.SaveChangesAsync();
-        var lastAdmin = await fixture2.Service.UpdateRoleAsync(actorAdmin.Id, soleActiveAdmin.Id, new UpdateStaffRoleDto { Role = CD.SUPERVISOR_ROLE, SupervisorProfile = new CreateSupervisorProfileDto { Department = "CS", MaxProjects = 1 } });
+        var lastAdmin = await fixture2.Service.UpdateRoleAsync(actorAdmin.Id, soleActiveAdmin.Id, new UpdateStaffRoleDto { Role = CD.SUPERVISOR_ROLE });
         Assert.Equal("last_admin_cannot_be_demoted", lastAdmin.ErrorCode);
         Assert.True(await fixture2.Users.IsInRoleAsync(soleActiveAdmin, CD.ADMIN_ROLE));
 
@@ -170,6 +183,8 @@ public sealed class AdminStaffRoleServiceTests
         await using var fixture = await Fixture.CreateAsync();
         var admin = await fixture.CreateAdminAsync("seed-admin@example.com", "Seed", "Admin", isSeed: true);
         var target = await fixture.CreateAdminAsync("target-admin@example.com", "Tara", "Target");
+        fixture.Db.SupervisorProfiles.Add(new SupervisorProfile { UserId = target.Id, Department = "CS", Specialization = "Spec", ResearchInterests = "RI", MaxProjects = 2 });
+        await fixture.Db.SaveChangesAsync();
         var token = fixture.AddRefreshToken(target.Id);
 
         await fixture.Db.Database.ExecuteSqlRawAsync(
@@ -177,11 +192,7 @@ public sealed class AdminStaffRoleServiceTests
             "WHEN NEW.\"Action\" = 'AdminDemotedToSupervisor' " +
             "BEGIN SELECT RAISE(ABORT, 'audit insert failed'); END;");
 
-        var result = await fixture.Service.UpdateRoleAsync(admin.Id, target.Id, new UpdateStaffRoleDto
-        {
-            Role = CD.SUPERVISOR_ROLE,
-            SupervisorProfile = new CreateSupervisorProfileDto { Department = "CS", MaxProjects = 2 }
-        });
+        var result = await fixture.Service.UpdateRoleAsync(admin.Id, target.Id, new UpdateStaffRoleDto { Role = CD.SUPERVISOR_ROLE });
 
         Assert.False(result.Succeeded);
         Assert.Equal(AdminStaffRoleError.OperationFailed, result.Error);
@@ -194,7 +205,9 @@ public sealed class AdminStaffRoleServiceTests
         Assert.False(await fixture.Db.UserRoles.AsNoTracking()
             .Join(fixture.Db.Roles.AsNoTracking(), ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.UserId, r.Name })
             .AnyAsync(x => x.UserId == target.Id && x.Name == CD.SUPERVISOR_ROLE));
-        Assert.Empty(await fixture.Db.SupervisorProfiles.AsNoTracking().Where(p => p.UserId == target.Id).ToListAsync());
+        var profile = await fixture.Db.SupervisorProfiles.AsNoTracking().SingleAsync(p => p.UserId == target.Id);
+        Assert.Equal("CS", profile.Department);
+        Assert.Equal(2, profile.MaxProjects);
         var storedToken = await fixture.Db.RefreshTokens.AsNoTracking().SingleAsync(t => t.Id == token.Id);
         Assert.Null(storedToken.RevokedAtUtc);
         Assert.Empty(await fixture.Db.AuditLogs.AsNoTracking().ToListAsync());

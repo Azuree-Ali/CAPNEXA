@@ -72,6 +72,23 @@ public sealed class AdminStaffRolesControllerTests
     }
 
     [Fact]
+    public async Task UpdateRole_MapsSupervisorProfileRequiredAsConflict()
+    {
+        var service = new FakeAdminStaffRoleService
+        {
+            UpdateResult = new AdminStaffRoleResult<AdminStaffRoleDto>(default, AdminStaffRoleError.Conflict, "supervisor_profile_required")
+        };
+        var controller = Controller(service, "admin-1");
+
+        var result = await controller.UpdateRole("u2", new UpdateStaffRoleDto { Role = CD.SUPERVISOR_ROLE });
+
+        var conflict = Assert.IsType<ConflictObjectResult>(result);
+        var body = BodyOf(conflict);
+        Assert.Contains("supervisor_profile_required", body);
+        Assert.Contains("This account has no supervisor profile", body);
+    }
+
+    [Fact]
     public async Task GetAdmins_ReturnsOk_AndPassesQuery()
     {
         var value = new AdminStaffAdminListDto { Page = 1, PageSize = 20, TotalCount = 0, TotalPages = 0, Items = [] };
