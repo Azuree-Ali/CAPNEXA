@@ -41,7 +41,7 @@ public sealed class StaffRolesController : ControllerBase
             return Ok(result.Value);
 
         var code = result.ErrorCode ?? "staff_role_operation_failed";
-        var message = result.Message ?? code switch
+        var message = code switch
         {
             "user_not_found" => "The user was not found.",
             "user_not_staff" => "Only Admin and Supervisor accounts can have their role changed.",
@@ -51,8 +51,7 @@ public sealed class StaffRolesController : ControllerBase
             "protected_admin" => "The seeded admin account cannot have its role changed.",
             "supervisor_has_assigned_projects" => "The supervisor cannot be changed to Admin while assigned to projects.",
             "last_admin_cannot_be_demoted" => "The last active admin cannot be changed to Supervisor.",
-            "supervisor_profile_required" => "Supervisor profile data is required to change an Admin without a supervisor profile to Supervisor.",
-            "invalid_supervisor_profile" => "The supervisor profile data is invalid.",
+            "supervisor_profile_required" => "This account has no supervisor profile, so it cannot be changed to Supervisor.",
             "invalid_role_payload" => "Role is required.",
             "invalid_pagination" => "Page must be at least 1 and pageSize must be between 1 and 100.",
             "staff_list_failed" => "The admin staff list could not be loaded.",

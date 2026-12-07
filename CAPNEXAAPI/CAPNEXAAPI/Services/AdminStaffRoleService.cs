@@ -13,10 +13,6 @@ namespace CAPNEXAAPI.Services;
 public sealed class AdminStaffRoleService : IAdminStaffRoleService
 {
     public const int MaximumPageSize = 100;
-    public const int MaximumProjects = 20;
-    private const int DepartmentMaxLength = 200;
-    private const int SpecializationMaxLength = 200;
-    private const int ResearchInterestsMaxLength = 2000;
     private const string LikeEscapeCharacter = "\\";
 
     private readonly UserManager<ApplicationUser> _users;
@@ -117,7 +113,7 @@ public sealed class AdminStaffRoleService : IAdminStaffRoleService
                 return await PromoteSupervisorToAdminAsync(adminUserId, user);
             }
 
-            return await DemoteAdminToSupervisorAsync(adminUserId, user, request);
+            return await DemoteAdminToSupervisorAsync(adminUserId, user);
         }
         catch (Exception)
         {
@@ -277,8 +273,7 @@ public sealed class AdminStaffRoleService : IAdminStaffRoleService
 
     private async Task<AdminStaffRoleResult<AdminStaffRoleDto>> DemoteAdminToSupervisorAsync(
         string adminUserId,
-        ApplicationUser user,
-        UpdateStaffRoleDto request)
+        ApplicationUser user)
     {
         var supervisorProfile = await _supervisors.GetOneAsync(
             profile => profile.UserId == user.Id,
@@ -291,25 +286,10 @@ public sealed class AdminStaffRoleService : IAdminStaffRoleService
                 AdminStaffRoleError.Conflict,
                 "last_admin_cannot_be_demoted");
 
-        string? profileCreationDescription = null;
-        SupervisorProfile? profileToCreate = null;
-
         if (supervisorProfile is null)
-        {
-            var validationError = ValidateCreateSupervisorProfile(request.SupervisorProfile, out var normalizedProfile);
-            if (validationError is not null)
-                return validationError;
-
-            profileToCreate = new SupervisorProfile
-            {
-                UserId = user.Id,
-                Department = normalizedProfile!.Department,
-                Specialization = normalizedProfile.Specialization,
-                ResearchInterests = normalizedProfile.ResearchInterests,
-                MaxProjects = normalizedProfile.MaxProjects
-            };
-            profileCreationDescription = $"Role changed from Admin to Supervisor. SupervisorProfile created with MaxProjects {normalizedProfile.MaxProjects}.";
-        }
+            return Failure<AdminStaffRoleDto>(
+                AdminStaffRoleError.Conflict,
+                "supervisor_profile_required");
 
         await using var transaction = await _db.Database.BeginTransactionAsync();
 
@@ -332,9 +312,6 @@ public sealed class AdminStaffRoleService : IAdminStaffRoleService
                 AdminStaffRoleError.OperationFailed,
                 "staff_role_update_failed");
 
-        if (profileToCreate is not null)
-            await _supervisors.CreateAsync(profileToCreate);
-
         await _users.UpdateSecurityStampAsync(user);
         await RevokeAllRefreshTokensAsync(user.Id);
 
@@ -344,7 +321,7 @@ public sealed class AdminStaffRoleService : IAdminStaffRoleService
             Action = AdminAuditLogActions.AdminDemotedToSupervisor,
             EntityName = "ApplicationUser",
             EntityId = user.Id,
-            Description = profileCreationDescription ?? "Role changed from Admin to Supervisor."
+            Description = "Role changed from Admin to Supervisor."
         });
 
         await _auditLogs.CommitAsync();
@@ -451,69 +428,6 @@ public sealed class AdminStaffRoleService : IAdminStaffRoleService
         };
     }
 
-    private static AdminStaffRoleResult<AdminStaffRoleDto>? ValidateCreateSupervisorProfile(
-        CreateSupervisorProfileDto? profile,
-        out NormalizedCreateSupervisorProfile? normalized)
-    {
-        normalized = null;
-
-        if (profile is null)
-            return Failure<AdminStaffRoleDto>(
-                AdminStaffRoleError.InvalidRequest,
-                "supervisor_profile_required");
-
-        if (string.IsNullOrWhiteSpace(profile.Department))
-            return Failure<AdminStaffRoleDto>(
-                AdminStaffRoleError.InvalidRequest,
-                "invalid_supervisor_profile",
-                "Department is required.");
-
-        var department = profile.Department.Trim();
-        if (department.Length > DepartmentMaxLength)
-            return Failure<AdminStaffRoleDto>(
-                AdminStaffRoleError.InvalidRequest,
-                "invalid_supervisor_profile",
-                "Department is too long.");
-
-        if (profile.MaxProjects is null || profile.MaxProjects < 0 || profile.MaxProjects > MaximumProjects)
-            return Failure<AdminStaffRoleDto>(
-                AdminStaffRoleError.InvalidRequest,
-                "invalid_supervisor_profile",
-                "MaxProjects must be between 0 and 20.");
-
-        var specialization = NormalizeOptionalText(profile.Specialization, SpecializationMaxLength);
-        if (specialization == InvalidTextSentinel)
-            return Failure<AdminStaffRoleDto>(
-                AdminStaffRoleError.InvalidRequest,
-                "invalid_supervisor_profile",
-                "Specialization is too long.");
-
-        var researchInterests = NormalizeOptionalText(profile.ResearchInterests, ResearchInterestsMaxLength);
-        if (researchInterests == InvalidTextSentinel)
-            return Failure<AdminStaffRoleDto>(
-                AdminStaffRoleError.InvalidRequest,
-                "invalid_supervisor_profile",
-                "ResearchInterests is too long.");
-
-        normalized = new NormalizedCreateSupervisorProfile(
-            department,
-            specialization,
-            researchInterests,
-            profile.MaxProjects.Value);
-        return null;
-    }
-
-    private const string InvalidTextSentinel = "\u0000__INVALID__";
-
-    private static string? NormalizeOptionalText(string? value, int maxLength)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return null;
-
-        var trimmed = value.Trim();
-        return trimmed.Length > maxLength ? InvalidTextSentinel : trimmed;
-    }
-
     private static string? NormalizeRequestedRole(string? role)
     {
         if (string.IsNullOrWhiteSpace(role))
@@ -540,12 +454,6 @@ public sealed class AdminStaffRoleService : IAdminStaffRoleService
     private static AdminStaffRoleResult<T> Success<T>(T value)
         => new(value);
 
-    private static AdminStaffRoleResult<T> Failure<T>(AdminStaffRoleError error, string code, string? message = null)
-        => new(default, error, code, message);
-
-    private sealed record NormalizedCreateSupervisorProfile(
-        string Department,
-        string? Specialization,
-        string? ResearchInterests,
-        int MaxProjects);
+    private static AdminStaffRoleResult<T> Failure<T>(AdminStaffRoleError error, string code)
+        => new(default, error, code);
 }

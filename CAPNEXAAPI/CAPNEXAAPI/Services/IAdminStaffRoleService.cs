@@ -15,8 +15,7 @@ public enum AdminStaffRoleError
 public sealed record AdminStaffRoleResult<T>(
     T? Value,
     AdminStaffRoleError Error = AdminStaffRoleError.None,
-    string? ErrorCode = null,
-    string? Message = null)
+    string? ErrorCode = null)
 {
     public bool Succeeded => Error == AdminStaffRoleError.None;
 }
