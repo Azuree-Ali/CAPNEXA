@@ -46,6 +46,8 @@ Required completion fields are exactly student number, department, and academic 
 | GET | `/api/Identity/Auth/confirm-email?userId=...&token=...` | Public/browser | Confirms email and redirects to frontend login |
 | POST | `/api/Identity/Auth/login` | Public | Returns access token, refresh token, and user |
 | POST | `/api/Identity/Auth/refresh` | Public | Rotates refresh token and returns new auth response |
+| POST | `/api/Identity/Auth/forgot-password` | Public | Sends 6-digit OTP to email for password reset |
+| POST | `/api/Identity/Auth/reset-password` | Public | Validates OTP and resets password |
 | GET | `/api/Identity/Auth/google/login` | Public/browser | Starts Google OAuth |
 | GET | `/api/Identity/Auth/github/login` | Public/browser | Starts GitHub OAuth |
 
@@ -71,6 +73,7 @@ All protected routes require a valid bearer token and Student role, except the e
 | POST | `/api/Student/ProjectProposals` | Student bearer, any team member | Create a draft proposal |
 | PUT | `/api/Student/ProjectProposals/{projectId}` | Student bearer, any team member | Edit a draft proposal |
 | POST | `/api/Student/ProjectProposals/{projectId}/submit` | Student bearer, team leader | Assign a selected supervisor and submit a draft |
+| GET | `/api/Student/Dashboard` | Student bearer | Get student dashboard summary |
 
 ### Admin web dashboard only — not for Flutter
 
@@ -650,6 +653,77 @@ For an existing password account, `currentPassword` is required. A confirmed ext
 
 Request: `POST /api/Student/Profile/email-change` with `{"newEmail":"new@example.edu"}`. Backend emails a confirmation link; the email is not changed until confirmation. The linked page displays a form and posts URL-encoded fields `UserId`, `NewEmail`, `Token` to `/api/Student/Profile/confirm-email-change`.
 
+## 4.5. Password reset (forgot password)
+
+All password reset endpoints are public (no authentication required). Rate limited to 10 requests per minute per IP.
+
+### Request password reset OTP
+
+`POST /api/Identity/Auth/forgot-password`
+
+```json
+{
+  "email": "student@university.edu"
+}
+```
+
+**Response (always `200` — generic to prevent email enumeration):**
+
+```json
+{
+  "message": "If an account with this email exists, a password reset OTP has been sent."
+}
+```
+
+**Validation errors (`400`):**
+
+```json
+{"message": "Email is required."}
+{"message": "Invalid email address."}
+```
+
+**Service unavailable (`503`):**
+
+```json
+{"message": "The OTP email could not be sent. Try again later."}
+```
+
+> **Security:** The response is identical whether the email exists or not. A 6-digit OTP is sent via email, valid for 10 minutes, single-use.
+
+### Reset password with OTP
+
+`POST /api/Identity/Auth/reset-password`
+
+```json
+{
+  "email": "student@university.edu",
+  "otp": "123456",
+  "newPassword": "NewSecurePass123!",
+  "confirmPassword": "NewSecurePass123!"
+}
+```
+
+**Success (`200`):**
+
+```json
+{
+  "message": "Your password has been reset successfully. You can now log in with your new password."
+}
+```
+
+**Errors (`400`):**
+
+| Error | Message |
+|-------|---------|
+| Invalid/expired OTP | `{"message": "Invalid or expired OTP. Request a new one."}` |
+| OTP expired | `{"message": "OTP has expired. Request a new one."}` |
+| Wrong OTP | `{"message": "Invalid OTP. Please try again."}` |
+| Mismatched passwords | `{"message": "Password and confirmation password do not match."}` |
+| Weak password | `{"message": "password_policy_failed"}` |
+| OTP format invalid | `{"message": "OTP must be 6 digits."}` |
+
+> **After reset:** All refresh tokens for the user are revoked. The user must log in again with the new password.
+
 ## 5. Team management
 
 All team routes require a Student bearer token, a completed academic profile, and an active account. The maximum is five members including the leader. Each student may belong to one team at a time. There is no academic-year restriction. The backend creates the invite code and sets the creator as leader; do not send `teamId`, `maxMembers`, or `isLeader` in create/join requests.
@@ -748,7 +822,118 @@ Only the team leader can submit a complete draft. They must select an active sup
 
 Supervisor-role review routes are not present yet. The proposal review endpoints currently belong to the Admin area; the assigned supervisor is capacity-checked when the team leader submits.
 
-## 7. Errors Flutter should handle
+## 7. Student dashboard summary
+
+All dashboard endpoints require a Student bearer token, an active account, and a completed academic profile. The dashboard aggregates the student's project journey in one response: team membership, proposal status, project details (if approved), milestones, progress, and upcoming deadlines.
+
+### Get dashboard summary
+
+`GET /api/Student/Dashboard`
+
+Success is `200` with this shape:
+
+```json
+{
+  "team": {
+    "teamId": 12,
+    "name": "Team Alpha",
+    "teamCode": "A1B2C3D4E5",
+    "maxMembers": 5,
+    "memberCount": 3,
+    "leader": {
+      "userId": "<identity-id>",
+      "firstName": "Amina",
+      "lastName": "Hassan",
+      "studentNumber": "20260042"
+    },
+    "members": [
+      {"userId":"<identity-id>","firstName":"Amina","lastName":"Hassan","studentNumber":"20260042","isLeader":true,"joinedAt":"2026-11-09T12:00:00Z"},
+      {"userId":"<identity-id-2>","firstName":"Omar","lastName":"Ali","studentNumber":"20260043","isLeader":false,"joinedAt":"2026-11-09T12:15:00Z"},
+      {"userId":"<identity-id-3>","firstName":"Leila","lastName":"Mohamed","studentNumber":"20260044","isLeader":false,"joinedAt":"2026-11-09T13:00:00Z"}
+    ]
+  },
+  "proposal": {
+    "projectId": 7,
+    "title": "Campus Helper",
+    "status": "Approved",
+    "rejectionReason": null,
+    "createdAt": "2026-11-09T12:00:00Z",
+    "submittedAt": "2026-11-10T10:00:00Z"
+  },
+  "project": {
+    "projectId": 7,
+    "title": "Campus Helper",
+    "status": "Approved",
+    "createdAt": "2026-11-09T12:00:00Z",
+    "supervisorId": 3,
+    "supervisorName": "Dr. Sarah Ahmed"
+  },
+  "milestones": [
+    {
+      "milestoneId": 1,
+      "title": "Requirements Analysis",
+      "description": "Gather and document requirements",
+      "dueDate": "2026-12-01T23:59:59Z",
+      "order": 1,
+      "status": "Completed",
+      "createdAt": "2026-11-11T09:00:00Z"
+    },
+    {
+      "milestoneId": 2,
+      "title": "Design Phase",
+      "description": "Create system architecture and UI mockups",
+      "dueDate": "2026-12-15T23:59:59Z",
+      "order": 2,
+      "status": "InProgress",
+      "createdAt": "2026-11-11T09:00:00Z"
+    },
+    {
+      "milestoneId": 3,
+      "title": "Implementation",
+      "description": "Build core features",
+      "dueDate": "2027-01-15T23:59:59Z",
+      "order": 3,
+      "status": "Pending",
+      "createdAt": "2026-11-11T09:00:00Z"
+    }
+  ],
+  "progressPercentage": 33,
+  "upcomingDeadlines": [
+    {
+      "milestoneId": 2,
+      "title": "Design Phase",
+      "dueDate": "2026-12-15T23:59:59Z",
+      "order": 2
+    },
+    {
+      "milestoneId": 3,
+      "title": "Implementation",
+      "dueDate": "2027-01-15T23:59:59Z",
+      "order": 3
+    }
+  ]
+}
+```
+
+**Behavior by student state:**
+
+| Student state | Response |
+|---|---|
+| No team | `team: null`, `proposal: null`, `project: null`, `milestones: []`, `progressPercentage: 0`, `upcomingDeadlines: []` |
+| Has team, no proposal | `team: {...}`, `proposal: null`, `project: null`, `milestones: []`, `progressPercentage: 0`, `upcomingDeadlines: []` |
+| Has team, rejected proposal | `team: {...}`, `proposal: {status: "Rejected", rejectionReason: "..."}`, `project: null`, `milestones: []`, `progressPercentage: 0`, `upcomingDeadlines: []` |
+| Has team, approved proposal | `team: {...}`, `proposal: {...}`, `project: {...}`, `milestones: [...]`, `progressPercentage: N`, `upcomingDeadlines: [...]` |
+
+**Progress calculation:** `completed milestones / total milestones * 100` (integer division). Returns `0` when there are no milestones. A milestone is considered **completed** when its `Status` field equals `"Completed"`. Other status values (`"Pending"`, `"InProgress"`, etc.) do not count toward progress.
+
+**Upcoming deadlines:** Milestones with a `DueDate` that are not completed, ordered by due date ascending.
+
+### Errors
+
+- `403 profile_completion_required` — academic profile incomplete
+- `403 account_disabled` — account is disabled
+
+## 8. Errors Flutter should handle
 
 Business errors use this shape:
 
@@ -764,6 +949,24 @@ Business errors use this shape:
 - `503`: confirmation email service unavailable.
 
 Auth endpoints commonly return `{ "message": "..." }`; team and proposal business errors return `{ "code": "...", "message": "..." }`. Check the response `code` as well as the HTTP status.
+
+### Password reset errors (public endpoints)
+
+Password reset endpoints return `{ "message": "..." }` (no `code` field):
+
+| HTTP | Message | Cause |
+|------|---------|-------|
+| `400` | `Email is required.` | Missing email in forgot-password |
+| `400` | `Invalid email address.` | Malformed email |
+| `400` | `OTP must be 6 digits.` | OTP format invalid |
+| `400` | `Invalid OTP. Please try again.` | Wrong OTP |
+| `400` | `OTP has expired. Request a new one.` | OTP > 10 min old |
+| `400` | `Invalid or expired OTP. Request a new one.` | OTP used/expired/not found |
+| `400` | `Password and confirmation password do not match.` | Mismatched passwords |
+| `400` | `password_policy_failed` | Password doesn't meet requirements (min 8 chars, etc.) |
+| `503` | `The OTP email could not be sent. Try again later.` | SMTP failure |
+
+> **Security:** Forgot-password **always returns `200`** with generic message — never reveals if email exists.
 
 ## 8. Dio integration
 
@@ -795,6 +998,60 @@ final profileComplete = response.data['academicProfileComplete'] as bool;
 
 For `DioException`, inspect `e.response?.statusCode` and `e.response?.data`. If an authorized request returns `401`, call `POST /api/Identity/Auth/refresh` once with the stored refresh token, securely replace both returned tokens, and retry the original request once. Do not refresh after a failed login or failed refresh, and prevent retry loops.
 
+### Password reset flow (public endpoints)
+
+```dart
+// 1. Request OTP
+final forgotResponse = await dio.post(
+  '/api/Identity/Auth/forgot-password',
+  data: {'email': 'student@university.edu'},
+);
+// Always 200: { "message": "If an account with this email exists, a password reset OTP has been sent." }
+
+// 2. Show OTP input screen in Flutter, then:
+final resetResponse = await dio.post(
+  '/api/Identity/Auth/reset-password',
+  data: {
+    'email': 'student@university.edu',
+    'otp': otpController.text.trim(),
+    'newPassword': newPasswordController.text,
+    'confirmPassword': confirmPasswordController.text,
+  },
+);
+// Success: 200 { "message": "Your password has been reset successfully..." }
+// Errors: 400 { "message": "Invalid or expired OTP..." } etc.
+
+// 3. After successful reset, navigate to login screen
+```
+
+### Student Dashboard Summary (protected)
+
+```dart
+final dashboardResponse = await dio.get(
+  '/api/Student/Dashboard',
+  options: withBearer(accessToken),
+);
+
+final dashboard = dashboardResponse.data;
+// dashboard['team'] - TeamDashboardDto? (null if no team)
+// dashboard['proposal'] - ProposalDashboardDto? (null if no proposal)
+// dashboard['project'] - ProjectDashboardDto? (null if proposal not approved)
+// dashboard['milestones'] - List<MilestoneDashboardDto>
+// dashboard['progressPercentage'] - int (0-100)
+// dashboard['upcomingDeadlines'] - List<UpcomingDeadlineDto>
+
+// Handle student states:
+if (dashboard['team'] == null) {
+  // Student has no team → show "Create/Join Team" screen
+} else if (dashboard['proposal'] == null) {
+  // Has team, no proposal → show "Create Proposal" screen
+} else if (dashboard['proposal']['status'] == 'Rejected') {
+  // Rejected → show rejection reason, allow new proposal
+} else if (dashboard['proposal']['status'] == 'Approved') {
+  // Approved → show project, milestones, progress, deadlines
+}
+```
+
 For teams and proposals, send JSON maps matching the request examples above. A successful leave returns `204` and has no response body. After creating, joining, or leaving a team, call `GET /api/Student/Teams/me` if the screen needs the latest membership state.
 
 Google/GitHub sign-in and email-confirmation links are browser/deep-link flows, not ordinary Dio requests. On OAuth success Flutter receives `#auth=<base64url-json>` at the configured callback; decode the fragment as JSON, securely store both tokens, then call `GET /api/Student/Profile`. On an OAuth callback containing an `error` query parameter, show an appropriate sign-in error. Never put callback tokens in logs or analytics.
@@ -808,12 +1065,12 @@ The remaining roadmap items below do not yet have Flutter student endpoints. Do 
 1. **Team management**: backend routes for create, join, leave, and member listing are implemented. Flutter must still connect its screens to these routes. Leadership transfer and team deletion are future work.
 2. **Project proposal**: draft creation/editing, team-leader supervisor selection, submission, and Admin review decisions are implemented.
 3. **Supervisor administration**: Admin supervisor directory, capacity management, and approved-project assignment are implemented. Supervisor-role proposal review endpoints remain future work.
-4. **Milestones**: create ordered milestones, due dates, status, and project progress.
-5. **Submissions and file versions**: upload files to milestones, maintain versions, status, and submission history.
-6. **Review and grading**: supervisor comments, grade, revision requests, and review history.
-7. **Notifications**: list user notifications and mark read; generate events from project workflow changes.
-8. **Student dashboard summary**: aggregate team, project, milestones, deadlines, submissions, and feedback.
+4. **Student dashboard summary**: aggregate team, proposal, project, milestones, progress, and upcoming deadlines — implemented.
+5. **Milestones**: create ordered milestones, due dates, status, and project progress.
+6. **Submissions and file versions**: upload files to milestones, maintain versions, status, and submission history.
+7. **Review and grading**: supervisor comments, grade, revision requests, and review history.
+8. **Notifications**: list user notifications and mark read; generate events from project workflow changes.
 9. **Similarity analysis**: process submitted documents, persist results, and return match details.
 10. **Audit history**: record and provide authorized access to important administrative/workflow events.
 
-Student team and proposal endpoints require the Student role, an active account, a completed academic profile, and the relevant team membership. If the academic profile is incomplete, they return `403` with code `profile_completion_required`. The profile read/completion and account-maintenance endpoints remain available during onboarding. Admin dashboard endpoints use the Admin role and must stay in the web application.
+Student team, proposal, and dashboard endpoints require the Student role, an active account, and a completed academic profile; team and proposal endpoints also require team membership. If the academic profile is incomplete, they return `403` with code `profile_completion_required`. The profile read/completion and account-maintenance endpoints remain available during onboarding. Admin dashboard endpoints use the Admin role and must stay in the web application.
