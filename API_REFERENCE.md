@@ -512,6 +512,89 @@ Rules are evaluated in this order:
 
 A new assignment writes audit action `SupervisorAssigned`; moving a project from another supervisor writes `SupervisorReassigned`. Both use entity `Project` and the Admin id from the token.
 
+### Admin assigned projects
+
+These endpoints are ADMIN WEB DASHBOARD ONLY — NOT FOR FLUTTER STUDENT FLOWS.
+
+#### List assigned approved projects
+
+`GET /api/Admin/AssignedProjects`
+
+Returns only projects where `Status` is `Approved` and `SupervisorId` is not null. Draft, PendingReview, Rejected, and approved projects without a supervisor are not returned. Approved projects without a supervisor are available from `GET /api/Admin/ProjectAssignments/unassigned`.
+
+| Query | Type | Default | Rules |
+|---|---|---|---|
+| `title` | string | none | Optional. Trimmed, case-insensitive contains match on project title; LIKE wildcards are escaped |
+| `teamCode` | string | none | Optional. Trimmed, case-insensitive contains match on team code (`Team.TeamCode`); LIKE wildcards are escaped |
+| `page` | int | 1 | Must be at least 1 |
+| `pageSize` | int | 20 | 1 to 100 |
+
+If both `title` and `teamCode` are supplied, both filters apply (AND). If neither is supplied, all approved projects with a supervisor are returned.
+
+Projects are ordered by `reviewedAt` descending, then `projectId` ascending. Team members are ordered by leader first, then `joinedAt` ascending, then `userId`.
+
+```json
+{
+  "items": [
+    {
+      "projectId": 12,
+      "title": "Campus Atlas",
+      "description": "A graduation project management platform.",
+      "reviewedAt": "2026-02-11T10:00:00Z",
+      "team": {
+        "teamId": 5,
+        "name": "Atlas",
+        "teamCode": "A1B2C3D4E5",
+        "maxMembers": 5,
+        "memberCount": 2,
+        "members": [
+          {
+            "userId": "a1b2c3d4",
+            "firstName": "Alex",
+            "lastName": "Morgan",
+            "fullName": "Alex Morgan",
+            "isLeader": true,
+            "roleLabel": "Team lead"
+          },
+          {
+            "userId": "e5f6g7h8",
+            "firstName": "Robin",
+            "lastName": "Ellis",
+            "fullName": "Robin Ellis",
+            "isLeader": false,
+            "roleLabel": "Member"
+          }
+        ]
+      },
+      "supervisor": {
+        "supervisorId": 3,
+        "userId": "supervisor-1",
+        "firstName": "Layla",
+        "lastName": "Nasser",
+        "email": "layla@example.edu",
+        "maxProjects": 10,
+        "assignedProjectsCount": 3,
+        "availableCapacity": 7
+      }
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
+`roleLabel` is `"Team lead"` when `isLeader` is true, otherwise `"Member"`. It is derived from `IsLeader` only (the data model has no per-member role beyond leader/member). Member objects include `userId`, name fields, `fullName`, `isLeader`, and `roleLabel` only; the Admin web app opens a student's record using `member.userId` with `GET /api/Admin/Students/{userId}/profile`.
+
+The supervisor object reuses the existing project-assignment supervisor contract (`supervisorId`, `userId`, `firstName`, `lastName`, `email`, `maxProjects`, `assignedProjectsCount`, `availableCapacity`). Projects assigned to an inactive supervisor account are still returned.
+
+Errors:
+
+- `400 {"code":"invalid_pagination","message":"Page must be at least 1 and pageSize must be between 1 and 100."}`
+
+An empty result returns `200` with `"items": []` and `"totalCount": 0`. This endpoint is read-only and writes no audit row.
+
 ### Admin staff role management
 
 These endpoints are Admin only and manage existing Admin/Supervisor role changes. The `userId` is the ASP.NET Identity user id. Only `Admin` and `Supervisor` are valid roles.
