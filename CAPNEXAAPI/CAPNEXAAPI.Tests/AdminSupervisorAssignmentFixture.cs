@@ -18,6 +18,7 @@ internal sealed class AdminSupervisorAssignmentFixture : IAsyncDisposable
     public ApplicationDbContext Db { get; }
     public AdminSupervisorService SupervisorService { get; }
     public AdminProjectAssignmentService AssignmentService { get; }
+    public AdminAssignedProjectService AssignedProjectService { get; }
 
     private AdminSupervisorAssignmentFixture(
         SqliteConnection connection,
@@ -40,6 +41,10 @@ internal sealed class AdminSupervisorAssignmentFixture : IAsyncDisposable
             new Repository<AuditLog>(db),
             new Repository<IdentityUserRole<string>>(db),
             new Repository<IdentityRole>(db));
+        AssignedProjectService = new AdminAssignedProjectService(
+            new Repository<Project>(db),
+            new Repository<TeamMember>(db),
+            new Repository<SupervisorProfile>(db));
     }
 
     public static async Task<AdminSupervisorAssignmentFixture> CreateAsync()
