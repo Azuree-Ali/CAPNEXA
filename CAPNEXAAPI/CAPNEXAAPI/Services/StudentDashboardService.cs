@@ -1,6 +1,7 @@
 using CAPNEXAAPI.DTOs.Response;
 using CAPNEXAAPI.Models;
 using CAPNEXAAPI.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace CAPNEXAAPI.Services;
 
@@ -56,10 +57,12 @@ public sealed class StudentDashboardService : IStudentDashboardService
         if (teamDto is not null)
         {
             // Get the latest proposal for this team
-            var proposal = await _projects.GetOneAsync(
-                p => p.TeamId == teamDto.TeamId,
-                [p => p.Milestones],
-                IsTracking: false);
+            var proposal = await _projects.GetQueryable(IsTracking: false)
+                .Where(p => p.TeamId == teamDto.TeamId)
+                .Include(p => p.Milestones)
+                    .ThenInclude(milestone => milestone.Requirements)
+                .OrderByDescending(p => p.CreatedAt)
+                .FirstOrDefaultAsync();
 
             if (proposal is not null)
             {
@@ -77,7 +80,7 @@ public sealed class StudentDashboardService : IStudentDashboardService
                 if (proposal.Status == ProjectStatuses.Approved)
                 {
                     var supervisor = proposal.SupervisorId.HasValue
-                        ? await _supervisors.GetOneAsync(s => s.Id == proposal.SupervisorId.Value, IsTracking: false)
+                        ? await _supervisors.GetOneAsync(s => s.Id == proposal.SupervisorId.Value, [s => s.User], IsTracking: false)
                         : null;
 
                     projectDto = new ProjectDashboardDto
@@ -99,22 +102,27 @@ public sealed class StudentDashboardService : IStudentDashboardService
                         MilestoneId = m.Id,
                         Title = m.Title,
                         Description = m.Description,
+                        StartDate = m.StartDate,
                         DueDate = m.DueDate,
                         Order = m.Order,
                         Status = m.Status,
+                        ProgressPercentage = m.ProgressPercentage,
+                        DaysRemaining = GetDaysRemaining(m.DueDate, m.Status),
+                        IsOverdue = IsOverdue(m.DueDate, m.Status),
+                        Requirements = m.Requirements
+                            .OrderBy(requirement => requirement.Order)
+                            .Select(requirement => requirement.Text)
+                            .ToArray(),
+                        SupervisorInstructions = m.SupervisorInstructions,
                         CreatedAt = m.CreatedAt
                     })
                     .ToArray();
 
                 milestones = milestoneList;
 
-                // Calculate progress percentage: completed milestones / total milestones
-                var totalMilestones = milestoneList.Length;
-                if (totalMilestones > 0)
-                {
-                    var completedMilestones = milestoneList.Count(m => m.Status == "Completed");
-                    progressPercentage = (completedMilestones * 100) / totalMilestones;
-                }
+                // Overall progress is the rounded average of milestone percentages.
+                if (milestoneList.Length > 0)
+                    progressPercentage = (int)Math.Round(milestoneList.Average(m => m.ProgressPercentage), MidpointRounding.AwayFromZero);
 
                 // Upcoming deadlines: milestones with due dates that are not completed, ordered by due date
                 upcomingDeadlines = milestoneList
@@ -143,6 +151,14 @@ public sealed class StudentDashboardService : IStudentDashboardService
 
         return new(dashboard);
     }
+
+    private static int? GetDaysRemaining(DateTime? dueDate, string status)
+        => dueDate is null || status == MilestoneStatuses.Completed
+            ? null
+            : Math.Max(0, (dueDate.Value.Date - DateTime.UtcNow.Date).Days);
+
+    private static bool IsOverdue(DateTime? dueDate, string status)
+        => dueDate.HasValue && status != MilestoneStatuses.Completed && dueDate.Value.Date < DateTime.UtcNow.Date;
 
     private async Task<(StudentProfile? Student, StudentDashboardError Error)> GetAccessAsync(string userId)
     {

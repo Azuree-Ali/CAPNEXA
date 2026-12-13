@@ -160,12 +160,24 @@ namespace CAPNEXAAPI.DataAccess.Migrations
                     b.Property<int>("Order")
                         .HasColumnType("int");
 
+                    b.Property<int>("ProgressPercentage")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<int>("ProjectId")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("StartDate")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SupervisorInstructions")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -176,7 +188,37 @@ namespace CAPNEXAAPI.DataAccess.Migrations
 
                     b.HasIndex("ProjectId");
 
-                    b.ToTable("Milestones");
+                    b.ToTable("Milestones", t =>
+                        {
+                            t.HasCheckConstraint("CK_Milestones_ProgressPercentage_Range", "[ProgressPercentage] >= 0 AND [ProgressPercentage] <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("CAPNEXAAPI.Models.MilestoneRequirement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("MilestoneId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MilestoneId", "Order")
+                        .IsUnique();
+
+                    b.ToTable("MilestoneRequirements");
                 });
 
             modelBuilder.Entity("CAPNEXAAPI.Models.Notification", b =>
@@ -685,6 +727,17 @@ namespace CAPNEXAAPI.DataAccess.Migrations
                     b.Navigation("Project");
                 });
 
+            modelBuilder.Entity("CAPNEXAAPI.Models.MilestoneRequirement", b =>
+                {
+                    b.HasOne("CAPNEXAAPI.Models.Milestone", "Milestone")
+                        .WithMany("Requirements")
+                        .HasForeignKey("MilestoneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Milestone");
+                });
+
             modelBuilder.Entity("CAPNEXAAPI.Models.Notification", b =>
                 {
                     b.HasOne("CAPNEXAAPI.Models.ApplicationUser", "User")
@@ -876,6 +929,8 @@ namespace CAPNEXAAPI.DataAccess.Migrations
 
             modelBuilder.Entity("CAPNEXAAPI.Models.Milestone", b =>
                 {
+                    b.Navigation("Requirements");
+
                     b.Navigation("Submissions");
                 });
 

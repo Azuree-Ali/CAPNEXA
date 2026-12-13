@@ -14,6 +14,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<Milestone> Milestones => Set<Milestone>();
+    public DbSet<MilestoneRequirement> MilestoneRequirements => Set<MilestoneRequirement>();
     public DbSet<Submission> Submissions => Set<Submission>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<Notification> Notifications => Set<Notification>();
@@ -73,7 +74,17 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<Milestone>(entity =>
         {
             entity.Property(x => x.Title).HasMaxLength(250).IsRequired();
+            entity.Property(x => x.ProgressPercentage).HasDefaultValue(0);
+            entity.Property(x => x.SupervisorInstructions).HasMaxLength(4000);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Milestones_ProgressPercentage_Range", "[ProgressPercentage] >= 0 AND [ProgressPercentage] <= 100"));
             entity.HasOne(x => x.Project).WithMany(x => x.Milestones).HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<MilestoneRequirement>(entity =>
+        {
+            entity.Property(x => x.Text).HasMaxLength(500).IsRequired();
+            entity.HasIndex(x => new { x.MilestoneId, x.Order }).IsUnique();
+            entity.HasOne(x => x.Milestone).WithMany(x => x.Requirements).HasForeignKey(x => x.MilestoneId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<Submission>(entity =>
         {

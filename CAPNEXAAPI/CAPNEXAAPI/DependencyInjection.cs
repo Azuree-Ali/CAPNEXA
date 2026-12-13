@@ -316,6 +316,7 @@ public static class DependencyInjection
         services.AddScoped<IAdminSupervisorService, AdminSupervisorService>();
         services.AddScoped<IAdminProjectAssignmentService, AdminProjectAssignmentService>();
         services.AddScoped<IStudentDashboardService, StudentDashboardService>();
+        services.AddScoped<IStudentMilestonesService, StudentMilestonesService>();
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 
         services.AddHttpClient("GitHub", client => client.Timeout = TimeSpan.FromSeconds(15));

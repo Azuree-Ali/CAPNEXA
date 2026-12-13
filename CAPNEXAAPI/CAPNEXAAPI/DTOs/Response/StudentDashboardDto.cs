@@ -1,3 +1,5 @@
+using CAPNEXAAPI.Models;
+
 namespace CAPNEXAAPI.DTOs.Response;
 
 public sealed class StudentDashboardDto
@@ -64,9 +66,15 @@ public sealed class MilestoneDashboardDto
     public int MilestoneId { get; init; }
     public string Title { get; init; } = string.Empty;
     public string? Description { get; init; }
+    public DateTime? StartDate { get; init; }
     public DateTime? DueDate { get; init; }
     public int Order { get; init; }
     public string Status { get; init; } = string.Empty;
+    public int ProgressPercentage { get; init; }
+    public int? DaysRemaining { get; init; }
+    public bool IsOverdue { get; init; }
+    public IReadOnlyList<string> Requirements { get; init; } = [];
+    public string? SupervisorInstructions { get; init; }
     public DateTime CreatedAt { get; init; }
 }
 

@@ -74,6 +74,8 @@ All protected routes require a valid bearer token and Student role, except the e
 | PUT | `/api/Student/ProjectProposals/{projectId}` | Student bearer, any team member | Edit a draft proposal |
 | POST | `/api/Student/ProjectProposals/{projectId}/submit` | Student bearer, team leader | Assign a selected supervisor and submit a draft |
 | GET | `/api/Student/Dashboard` | Student bearer | Get student dashboard summary |
+| GET | `/api/Student/Milestones` | Student bearer | List milestones for the student's approved project |
+| GET | `/api/Student/Milestones/{milestoneId}` | Student bearer | Get full detail for one milestone in the student's approved project |
 
 ### Admin web dashboard only — not for Flutter
 
@@ -873,31 +875,49 @@ Success is `200` with this shape:
       "milestoneId": 1,
       "title": "Requirements Analysis",
       "description": "Gather and document requirements",
+      "startDate": null,
       "dueDate": "2026-12-01T23:59:59Z",
       "order": 1,
       "status": "Completed",
+      "progressPercentage": 100,
+      "daysRemaining": null,
+      "isOverdue": false,
+      "requirements": [],
+      "supervisorInstructions": null,
       "createdAt": "2026-11-11T09:00:00Z"
     },
     {
       "milestoneId": 2,
       "title": "Design Phase",
       "description": "Create system architecture and UI mockups",
+      "startDate": null,
       "dueDate": "2026-12-15T23:59:59Z",
       "order": 2,
       "status": "InProgress",
+      "progressPercentage": 50,
+      "daysRemaining": 8,
+      "isOverdue": false,
+      "requirements": [],
+      "supervisorInstructions": null,
       "createdAt": "2026-11-11T09:00:00Z"
     },
     {
       "milestoneId": 3,
       "title": "Implementation",
       "description": "Build core features",
+      "startDate": null,
       "dueDate": "2027-01-15T23:59:59Z",
       "order": 3,
       "status": "Pending",
+      "progressPercentage": 0,
+      "daysRemaining": 39,
+      "isOverdue": false,
+      "requirements": [],
+      "supervisorInstructions": null,
       "createdAt": "2026-11-11T09:00:00Z"
     }
   ],
-  "progressPercentage": 33,
+  "progressPercentage": 50,
   "upcomingDeadlines": [
     {
       "milestoneId": 2,
@@ -924,9 +944,62 @@ Success is `200` with this shape:
 | Has team, rejected proposal | `team: {...}`, `proposal: {status: "Rejected", rejectionReason: "..."}`, `project: null`, `milestones: []`, `progressPercentage: 0`, `upcomingDeadlines: []` |
 | Has team, approved proposal | `team: {...}`, `proposal: {...}`, `project: {...}`, `milestones: [...]`, `progressPercentage: N`, `upcomingDeadlines: [...]` |
 
-**Progress calculation:** `completed milestones / total milestones * 100` (integer division). Returns `0` when there are no milestones. A milestone is considered **completed** when its `Status` field equals `"Completed"`. Other status values (`"Pending"`, `"InProgress"`, etc.) do not count toward progress.
+**Progress calculation:** each milestone stores `progressPercentage` from `0` to `100`; overall `progressPercentage` is the rounded average across all milestones and is `0` when there are none. Existing milestones are backfilled to `100` when their status is `Completed` and `0` otherwise. Active progress may be set between `0` and `100` by a future milestone-management workflow.
 
 **Upcoming deadlines:** Milestones with a `DueDate` that are not completed, ordered by due date ascending.
+
+### Student milestone list
+
+`GET /api/Student/Milestones` returns the current student's approved project milestones ordered by `order`. The request has no body or project ID; project membership is resolved from the authenticated student. If the student has no approved project, success is `200` with a null project, zero progress, null final date, and an empty milestone list.
+
+```json
+{
+  "projectId": 7,
+  "projectTitle": "Campus Helper",
+  "overallProgressPercentage": 50,
+  "finalSubmissionDate": "2027-01-15T23:59:59Z",
+  "completedCount": 1,
+  "inProgressCount": 1,
+  "milestones": [
+    {
+      "milestoneId": 2,
+      "order": 2,
+      "title": "Design Phase",
+      "startDate": "2026-12-08T00:00:00Z",
+      "dueDate": "2026-12-15T23:59:59Z",
+      "status": "InProgress",
+      "progressPercentage": 50,
+      "daysRemaining": 8,
+      "isOverdue": false
+    }
+  ]
+}
+```
+
+### Student milestone detail
+
+`GET /api/Student/Milestones/{milestoneId}` returns full detail for a milestone in the student's approved project. The same project-membership checks apply to completed, active, and upcoming milestones.
+
+```json
+{
+  "milestoneId": 2,
+  "projectId": 7,
+  "order": 2,
+  "totalMilestones": 3,
+  "title": "Design Phase",
+  "description": "Create system architecture and UI mockups",
+  "startDate": "2026-12-08T00:00:00Z",
+  "dueDate": "2026-12-15T23:59:59Z",
+  "status": "InProgress",
+  "progressPercentage": 50,
+  "daysRemaining": 8,
+  "isOverdue": false,
+  "requirements": ["System architecture diagram", "Database schema"],
+  "supervisorInstructions": "Include validation rules in the architecture document."
+}
+```
+
+Both endpoints require a Student bearer token, an active account, and a completed academic profile. A missing/inaccessible milestone returns `404 milestone_not_found`; incomplete profiles and disabled accounts return `403 profile_completion_required` and `403 account_disabled` respectively.
 
 ### Errors
 
@@ -944,7 +1017,7 @@ Business errors use this shape:
 - `400`: invalid request or validation failure. With `[ApiController]`, validation failures may use a `ValidationProblemDetails` body containing an `errors` map.
 - `401`: missing/invalid access token, incorrect login credentials, or invalid/expired/reused refresh token.
 - `403`: incomplete academic profile (`profile_completion_required`), disabled account (`account_disabled`), or leader-only operation (`team_leader_required`).
-- `404`: requested team or proposal was not found.
+- `404`: requested team, proposal, or milestone was not found for the authenticated student.
 - `409`: conflict such as `team_full`, `student_already_in_team`, `team_required`, `active_proposal_exists`, `proposal_not_editable`, `supervisor_capacity_reached`, duplicate email/student number, or already-completed profile.
 - `503`: confirmation email service unavailable.
 
@@ -1066,7 +1139,7 @@ The remaining roadmap items below do not yet have Flutter student endpoints. Do 
 2. **Project proposal**: draft creation/editing, team-leader supervisor selection, submission, and Admin review decisions are implemented.
 3. **Supervisor administration**: Admin supervisor directory, capacity management, and approved-project assignment are implemented. Supervisor-role proposal review endpoints remain future work.
 4. **Student dashboard summary**: aggregate team, proposal, project, milestones, progress, and upcoming deadlines — implemented.
-5. **Milestones**: create ordered milestones, due dates, status, and project progress.
+5. **Milestones**: Student read APIs for ordered milestones, due dates, status, and progress are implemented. Admin milestone-management endpoints and student submission uploads remain future work.
 6. **Submissions and file versions**: upload files to milestones, maintain versions, status, and submission history.
 7. **Review and grading**: supervisor comments, grade, revision requests, and review history.
 8. **Notifications**: list user notifications and mark read; generate events from project workflow changes.
