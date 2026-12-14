@@ -40,6 +40,8 @@ public static class DependencyInjection
         services.Configure<SubmissionStorageOptions>(configuration.GetSection("SubmissionStorage"));
         services.Configure<SubmissionUploadOptions>(configuration.GetSection("Submissions"));
         services.AddScoped<ISubmissionFileStorage, LocalFileSystemSubmissionFileStorage>();
+        services.AddSignalR();
+        services.AddScoped<INotificationService, NotificationService>();
 
         var jwtSettings = configuration.GetSection("Jwt").Get<JwtSettings>()
             ?? throw new InvalidOperationException("The 'Jwt' configuration section is missing.");
@@ -79,6 +81,20 @@ public static class DependencyInjection
                     ClockSkew = TimeSpan.FromMinutes(1),
                     RoleClaimType = ClaimTypes.Role,
                     NameClaimType = ClaimTypes.Name
+                };
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+                        if (!string.IsNullOrEmpty(accessToken) &&
+                            context.HttpContext.Request.Path.StartsWithSegments("/hubs/notifications"))
+                        {
+                            context.Token = accessToken;
+                        }
+
+                        return Task.CompletedTask;
+                    }
                 };
             })
             .AddCookie(IdentityConstants.ExternalScheme, options =>

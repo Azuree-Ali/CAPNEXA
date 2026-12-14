@@ -1,5 +1,6 @@
 using CAPNEXAAPI.DataAccess;
 using CAPNEXAAPI;
+using CAPNEXAAPI.Realtime;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -45,6 +46,7 @@ app.UseAuthorization();
 app.MapControllerRoute(
     name: "areas",
     pattern: "{area:exists}/{controller=Home}/{action=Index}/{id?}");
+app.MapHub<NotificationsHub>("/hubs/notifications");
 app.MapControllers();
 
 app.Run();

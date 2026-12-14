@@ -9,6 +9,8 @@ public class Notification
     public bool IsRead { get; set; }
     public string Type { get; set; } = string.Empty;
     public string? Message { get; set; }
+    public string? ResourceType { get; set; }
+    public int? ResourceId { get; set; }
 
     public ApplicationUser User { get; set; } = null!;
 }

@@ -105,6 +105,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<Notification>(entity =>
         {
             entity.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.ResourceType).HasMaxLength(100);
+            entity.HasIndex(x => new { x.UserId, x.CreatedAt });
             entity.HasOne(x => x.User).WithMany(x => x.Notifications).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<AuditLog>(entity =>
