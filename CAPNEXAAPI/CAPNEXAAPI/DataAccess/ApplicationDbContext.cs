@@ -88,7 +88,13 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         });
         builder.Entity<Submission>(entity =>
         {
+            entity.Property(x => x.StorageKey).HasMaxLength(1024);
+            entity.Property(x => x.FileName).HasMaxLength(255);
+            entity.Property(x => x.ContentType).HasMaxLength(150);
+            entity.Property(x => x.Sha256).HasMaxLength(64);
+            entity.HasIndex(x => new { x.MilestoneId, x.Version }).IsUnique();
             entity.HasOne(x => x.Milestone).WithMany(x => x.Submissions).HasForeignKey(x => x.MilestoneId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.UploadedByUser).WithMany().HasForeignKey(x => x.UploadedByUserId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<Review>(entity =>
         {

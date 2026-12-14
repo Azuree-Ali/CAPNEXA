@@ -37,6 +37,9 @@ public static class DependencyInjection
         services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
 
         services.Configure<EmailSettings>(configuration.GetSection("EmailSettings"));
+        services.Configure<SubmissionStorageOptions>(configuration.GetSection("SubmissionStorage"));
+        services.Configure<SubmissionUploadOptions>(configuration.GetSection("Submissions"));
+        services.AddScoped<ISubmissionFileStorage, LocalFileSystemSubmissionFileStorage>();
 
         var jwtSettings = configuration.GetSection("Jwt").Get<JwtSettings>()
             ?? throw new InvalidOperationException("The 'Jwt' configuration section is missing.");
