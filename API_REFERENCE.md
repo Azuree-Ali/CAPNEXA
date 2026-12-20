@@ -700,6 +700,163 @@ Errors:
 - `400 {"code":"invalid_pagination","message":"Page must be at least 1 and pageSize must be between 1 and 100."}`
 - `500 {"code":"staff_list_failed","message":"The admin staff list could not be loaded."}`
 
+### Admin profile
+
+**ADMIN WEB DASHBOARD ONLY — NOT FOR FLUTTER STUDENT FLOWS**
+
+All protected routes require a valid bearer token with the `Admin` role. The current admin id is read only from the JWT `ClaimTypes.NameIdentifier` (or `sub`) claim; no `userId` is accepted from the client. The two email-change confirmation routes are anonymous browser/form endpoints because the admin opens the link from the inbox without a JWT.
+
+| Method | Route | Authentication | Result |
+|---|---|---|---|
+| GET | `/api/Admin/Profile` | Admin bearer | Returns the current admin's basic profile |
+| PUT | `/api/Admin/Profile` | Admin bearer | Updates first and last name |
+| POST | `/api/Admin/Profile/password` | Admin bearer | Changes the current admin's password |
+| POST | `/api/Admin/Profile/email-change` | Admin bearer | Sends a confirmation link to the new email |
+| GET | `/api/Admin/Profile/confirm-email-change?userId=...&newEmail=...&token=...` | Public/browser | Displays an HTML confirmation form |
+| POST | `/api/Admin/Profile/confirm-email-change` | Public form | Confirms the email change; expects `application/x-www-form-urlencoded` |
+
+#### Get admin profile
+
+`GET /api/Admin/Profile` returns `200`:
+
+```json
+{
+  "fullName": "Super Admin",
+  "email": "admin@capnexa.local",
+  "createdAt": "2026-01-01T00:00:00Z"
+}
+```
+
+The response contains only `fullName`, `email`, and `createdAt`. `fullName` is the trimmed `FirstName + " " + LastName`. This endpoint is read-only and writes no audit row.
+
+#### Update admin profile
+
+`PUT /api/Admin/Profile` accepts:
+
+```json
+{
+  "firstName": "Super",
+  "lastName": "Admin"
+}
+```
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `firstName` | string | Yes | 2-100 characters after trimming |
+| `lastName` | string | Yes | 2-100 characters after trimming |
+
+Success returns `200` with the same three-property profile shape as `GET /api/Admin/Profile` and the updated `fullName`; `email` and `createdAt` are unchanged. Names are trimmed before saving. If the trimmed values equal the current values, the request returns `200` with the current profile and writes no audit row. Email, UserName, roles, `isActive`, and all other fields cannot be changed through this endpoint.
+
+A successful change writes one `AdminProfileUpdated` audit row (`EntityName` = `ApplicationUser`, `EntityId` and `UserId` = admin id). The description does not contain the old or new names. The profile update and audit write use the existing audited-write pattern with one `CommitAsync` call on the audit repository followed by the surrounding transaction commit. Audit rows do not store IP addresses because the `AuditLog` model has no IP field.
+
+#### Change admin password
+
+`POST /api/Admin/Profile/password` accepts:
+
+```json
+{
+  "currentPassword": "OldPass123!",
+  "newPassword": "NewPass123!",
+  "confirmPassword": "NewPass123!"
+}
+```
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `currentPassword` | string | Yes | Always required and verified |
+| `newPassword` | string | Yes | 8-100 characters |
+| `confirmPassword` | string | Yes | Must equal `newPassword` |
+
+Success returns `204 No Content` with an empty body. It revokes all refresh tokens of that admin, so the client must sign in again. Other users' refresh tokens are not affected. It writes one `AdminPasswordChanged` audit row (`EntityName` = `ApplicationUser`, `EntityId` and `UserId` = admin id); the description contains no password data. The password change, token revocation, and audit write follow the existing audited-write pattern with one audit-repository `CommitAsync` call and one surrounding transaction commit. Audit rows do not store IP addresses.
+
+This action uses the existing `auth` rate-limit policy; rate limiting returns `429` with no JSON body.
+
+#### Request admin email change
+
+`POST /api/Admin/Profile/email-change` accepts:
+
+```json
+{
+  "newEmail": "new@example.com",
+  "currentPassword": "OldPass123!"
+}
+```
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `newEmail` | string | Yes | Valid email address, at most 256 characters; trimmed before use |
+| `currentPassword` | string | Yes | Always verified |
+
+The current password is verified, then a confirmation link is generated and sent to the **new** email address. The link points to `/api/Admin/Profile/confirm-email-change`, with `userId`, `newEmail`, and `token` query values, and is built from the absolute HTTPS `AppUrls:ApiBaseUrl` setting. The stored email is not changed at this step and no audit row is written.
+
+Success returns `200`:
+
+```json
+{
+  "code": "email_change_confirmation_sent",
+  "message": "A confirmation link was sent to the new email address."
+}
+```
+
+If the requested email equals the current email, no email is sent and the response is `200`:
+
+```json
+{
+  "code": "email_unchanged",
+  "message": "The requested email is already your current email."
+}
+```
+
+This action also uses the `auth` rate-limit policy; rate limiting returns `429` with no JSON body.
+
+#### Confirm admin email change
+
+`GET /api/Admin/Profile/confirm-email-change` requires `userId`, `newEmail`, and `token` query values. Missing or blank values return `400 invalid_confirmation`. With valid values, it returns an HTML form that posts to `/api/Admin/Profile/confirm-email-change` with hidden `UserId`, `NewEmail`, and `Token` fields. The values are HTML-encoded, the response sets `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, and a restrictive `Content-Security-Policy`, and this GET makes no service or database call.
+
+`POST /api/Admin/Profile/confirm-email-change` accepts form URL encoding with these fields:
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `UserId` | string | Yes | ASP.NET Identity user id from the confirmation link |
+| `NewEmail` | string | Yes | Valid email address, at most 256 characters |
+| `Token` | string | Yes | Change-email token from the confirmation link |
+
+The target user must exist and currently have the Admin role; otherwise the response is the generic `400 email_change_token_invalid_or_expired`, which does not reveal account existence or role. The account must be active. The token is verified by Identity against the new email. The UserName is not changed automatically: it is changed only when it currently equals the old email (case-insensitive), preserving configured names such as the seeded admin's `admin`. Login resolves accounts by email, so the new email works for sign-in and the old one no longer does.
+
+On success, the email change revokes all of that admin's refresh tokens, so the client must sign in again. It writes one `AdminEmailChanged` audit row (`EntityName` = `ApplicationUser`, `EntityId` and `UserId` = admin id); the description contains neither the old nor the new email. The email change, token revocation, and audit write use one audit-repository `CommitAsync` call and one surrounding transaction commit. Audit rows do not store IP addresses.
+
+Success returns `200`:
+
+```json
+{
+  "code": "email_change_confirmed",
+  "message": "Your email address was updated successfully."
+}
+```
+
+#### Admin profile errors
+
+All business errors use `{ "code": "...", "message": "..." }`.
+
+| Status | Code | Message | Applies to |
+|---|---|---|---|
+| 401 | empty body | none | Missing `NameIdentifier`/`sub` claim on protected routes |
+| 403 framework | empty body | none | Valid JWT without the Admin role on protected routes |
+| 404 | `admin_not_found` | The admin account was not found. | Protected routes when the user does not exist or is not an Admin |
+| 403 | `account_disabled` | This account has been disabled. | Protected routes and confirm POST when the account is inactive |
+| 400 | `invalid_profile_payload` | First name and last name must be between 2 and 100 characters. | PUT after trimming |
+| 400 | `profile_update_failed` | The requested profile operation could not be completed. | PUT when `UpdateAsync` fails |
+| 400 | `current_password_incorrect` | The current password is incorrect. | Password change and email-change request |
+| 400 | `password_policy_failed` | The new password does not meet the account password requirements. | Password change |
+| 400 | `password_unchanged` | The new password must be different from the current password. | Password change |
+| 400 | `email_unchanged` | The requested email is already your current email. | Email-change request (returns `200`, not an error status) |
+| 409 | `email_already_in_use` | This email address is already in use. | Email-change request and confirm POST when the email or UserName belongs to another account |
+| 503 | `email_service_unavailable` | Email confirmation is temporarily unavailable. Please try again later. | Email-change request when SMTP sending fails |
+| 400 | `invalid_confirmation` | The confirmation link is invalid or incomplete. | Confirm GET with a missing or blank query value |
+| 400 | `email_change_token_invalid_or_expired` | The email confirmation link is invalid or has expired. | Confirm POST with an invalid token, expired token, unknown user, or non-Admin user |
+| 400 | ValidationProblemDetails | automatic | DTO validation failures such as mismatched `confirmPassword` |
+| 429 | no JSON body | none | `auth` rate limit on password change and email-change request |
+
 ### Sample endpoint
 
 `GET /WeatherForecast` is scaffold/sample functionality, not a CAPNEXA business feature.
