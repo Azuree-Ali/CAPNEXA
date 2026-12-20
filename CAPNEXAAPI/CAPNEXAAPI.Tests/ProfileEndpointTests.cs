@@ -132,7 +132,7 @@ public sealed class ProfileEndpointTests
     [Fact]
     public void Controllers_DeclareExpectedAreaRoleAndRoutes()
     {
-        var student = typeof(ProfileController);
+        var student = typeof(CAPNEXAAPI.Areas.Student.Controllers.ProfileController);
         var admin = typeof(StudentsController);
 
         Assert.Equal(CD.STUDENT_AREA, student.GetCustomAttributes(typeof(AreaAttribute), false).Cast<AreaAttribute>().Single().RouteValue);
@@ -161,13 +161,13 @@ public sealed class ProfileEndpointTests
     private static int StatusCodeOf(IActionResult result)
         => result is ObjectResult objectResult ? objectResult.StatusCode!.Value : result is BadRequestResult ? 400 : 0;
 
-    private static ProfileController StudentController(FakeStudentProfileService service)
+    private static CAPNEXAAPI.Areas.Student.Controllers.ProfileController StudentController(FakeStudentProfileService service)
     {
         var context = new DefaultHttpContext
         {
             User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, UserId) }, "test"))
         };
-        return new ProfileController(service)
+        return new CAPNEXAAPI.Areas.Student.Controllers.ProfileController(service)
         {
             ControllerContext = new ControllerContext { HttpContext = context }
         };
