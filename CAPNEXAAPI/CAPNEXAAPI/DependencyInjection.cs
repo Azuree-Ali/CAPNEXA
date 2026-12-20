@@ -315,6 +315,7 @@ public static class DependencyInjection
         services.AddScoped<IAdminProjectAssignmentService, AdminProjectAssignmentService>();
         services.AddScoped<IAdminAssignedProjectService, AdminAssignedProjectService>();
         services.AddScoped<IAdminAuditLogService, AdminAuditLogService>();
+        services.AddScoped<IAdminProfileService, AdminProfileService>();
         services.AddScoped<IAdminStaffRoleService, AdminStaffRoleService>();
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 
