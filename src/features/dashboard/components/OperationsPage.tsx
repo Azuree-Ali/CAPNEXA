@@ -1,9 +1,12 @@
-import { assignmentsContent } from "@/features/assignments/content/assignments.content";
+import { publishDirectoryCount } from "../hooks/overview";
+import { academicFiltersContent } from "../content/academicFilters.content";
+import { academicFilterOptions } from "../hooks/academicFilterOptions";
+
 import { connected } from "@/lib/api/api-client";
 import { StudentPreviewPage } from "@/features/students/pages/StudentPreviewPage";
 import "./operations.css";
 import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -37,22 +40,47 @@ function badgeTone(value: string): "success" | "danger" | "pending" | null {
 
 export function OperationsPage({ domain }: { domain: OperationDomain }) {
   const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const id = params.get("detail");
+  if (
+    id &&
+    id !== "." &&
+    id !== ".." &&
+    (domain === "students" ||
+      ((domain === "supervisors" || domain === "proposals") &&
+        /^[1-9][0-9]{0,9}$/.test(id) &&
+        Number(id) <= 2147483647))
+  )
+    return (
+      <OperationsDetail
+        key={domain + id}
+        domain={domain}
+        row={{ id, title: operationPages[domain].title, cells: [] }}
+        onClose={() => navigate("/admin/" + domain, { replace: true })}
+      />
+    );
   if (!connected && domain === "students" && params.has("preview-tools"))
     return <StudentPreviewPage />;
-  return <OperationsDirectory domain={domain} />;
+  const initialSearch = domain === "assignments" ? (params.get("search")?.trim() ?? "") : "";
+  return <OperationsDirectory key={initialSearch} domain={domain} initialSearch={initialSearch} />;
 }
 
-function OperationsDirectory({ domain }: { domain: OperationDomain }) {
+function OperationsDirectory({
+  domain,
+  initialSearch,
+}: {
+  domain: OperationDomain;
+  initialSearch: string;
+}) {
   const [department, setDepartment] = useState("");
   const [year, setYear] = useState("");
-  const [academicFilters, setAcademicFilters] = useState({ department: "", academicYear: "" });
   const [row, select] = useState<Entry | null>(null);
   const [page, setPage] = useState(1);
   const [proposalStatus, setProposalStatus] = useState<ProposalStatus>("PendingReview");
   const [isActiveFilter, setIsActiveFilter] = useState<BooleanFilter>("");
   const [hasCapacityFilter, setHasCapacityFilter] = useState<BooleanFilter>("");
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState(initialSearch);
+  const [query, setQuery] = useState(initialSearch);
   const [revision, reload] = useState(0);
   const [result, setResult] = useState<Result>(null);
   const [completed, setCompleted] = useState<Change | null>(null);
@@ -65,12 +93,24 @@ function OperationsDirectory({ domain }: { domain: OperationDomain }) {
     // [BACKEND-API] Read the selected domain's existing GET list. See operations.ts for query and list DTOs.
     loadList(domain, query, page, abort.signal, {
       status: proposalStatus,
-      ...academicFilters,
+      department,
+      academicYear: year,
       isActive: isActiveFilter === "" ? undefined : isActiveFilter === "true",
       hasCapacity: hasCapacityFilter === "" ? undefined : hasCapacityFilter === "true",
     }).then(
       (data) => {
-        if (!abort.signal.aborted) setResult({ data });
+        if (!abort.signal.aborted) {
+          if (
+            !query &&
+            !department &&
+            !year &&
+            !isActiveFilter &&
+            !hasCapacityFilter &&
+            proposalStatus === "PendingReview"
+          )
+            publishDirectoryCount(domain, data.totalCount);
+          setResult({ data });
+        }
       },
       (error: unknown) => {
         if (!abort.signal.aborted)
@@ -86,7 +126,8 @@ function OperationsDirectory({ domain }: { domain: OperationDomain }) {
     proposalStatus,
     isActiveFilter,
     hasCapacityFilter,
-    academicFilters,
+    department,
+    year,
     row,
   ]);
 
@@ -108,7 +149,6 @@ function OperationsDirectory({ domain }: { domain: OperationDomain }) {
     setCompleted(null);
     setDepartment("");
     setYear("");
-    setAcademicFilters({ department: "", academicYear: "" });
     setSearch("");
     setQuery("");
     setIsActiveFilter("");
@@ -120,7 +160,7 @@ function OperationsDirectory({ domain }: { domain: OperationDomain }) {
 
   const count = result && "data" in result ? result.data.totalCount : null;
   const hasActiveFilter =
-    Boolean(query || academicFilters.department || academicFilters.academicYear) ||
+    Boolean(query || department || year) ||
     isActiveFilter !== "" ||
     hasCapacityFilter !== "" ||
     (domain === "proposals" && proposalStatus !== "PendingReview");
@@ -162,21 +202,6 @@ function OperationsDirectory({ domain }: { domain: OperationDomain }) {
         <small className="academic-status" data-connected={connected}>
           {connected ? t.live : t.preview}
         </small>
-        {!connected && (
-          <nav className="operation-preview-links">
-            {domain === "students" && <Link to="?preview-tools">{t.previewTools}</Link>}
-            {domain === "supervisors" && (
-              <Link to="/admin/supervisors/olivia-bennett">{t.supervisorDemo}</Link>
-            )}
-            {domain === "proposals" && <Link to="/admin/proposals/review">{t.proposalDemo}</Link>}
-            {domain === "assignments" &&
-              assignmentsContent.links.map((link) => (
-                <Link to={link.route} key={link.route}>
-                  {link.label}
-                </Link>
-              ))}
-          </nav>
-        )}
       </header>
       {completed && (
         <div className="operation-success" role="status">
@@ -185,9 +210,6 @@ function OperationsDirectory({ domain }: { domain: OperationDomain }) {
             {copy.success[completed]}
             {!connected && ` ${t.preview}`}
           </span>
-          {completed === "approve" && (
-            <Link to="/admin/assignments">{operationPages.assignments.title}</Link>
-          )}
         </div>
       )}
       {count !== null && <WorkspaceMetrics items={[{ label: t.total, value: count }]} />}
@@ -198,7 +220,6 @@ function OperationsDirectory({ domain }: { domain: OperationDomain }) {
             event.preventDefault();
             setCompleted(null);
             setQuery(search.trim());
-            setAcademicFilters({ department: department.trim(), academicYear: year.trim() });
             setPage(1);
             refresh();
           }}
@@ -238,13 +259,41 @@ function OperationsDirectory({ domain }: { domain: OperationDomain }) {
           {(domain === "students" || domain === "supervisors") && (
             <label>
               <span>{t.department}</span>
-              <input value={department} onChange={(event) => setDepartment(event.target.value)} />
+              <select
+                aria-label={t.department}
+                value={department}
+                disabled={!academicFilterOptions.departments.length}
+                onChange={(event) => {
+                  setCompleted(null);
+                  setDepartment(event.target.value);
+                  goToPage(1);
+                }}
+              >
+                <option value="">{academicFiltersContent.allDepartments}</option>
+                {academicFilterOptions.departments.map((option) => (
+                  <option key={option}>{option}</option>
+                ))}
+              </select>
             </label>
           )}
           {domain === "students" && (
             <label>
               <span>{t.year}</span>
-              <input value={year} onChange={(event) => setYear(event.target.value)} />
+              <select
+                aria-label={t.year}
+                value={year}
+                disabled={!academicFilterOptions.academicYears.length}
+                onChange={(event) => {
+                  setCompleted(null);
+                  setYear(event.target.value);
+                  goToPage(1);
+                }}
+              >
+                <option value="">{academicFiltersContent.allAcademicYears}</option>
+                {academicFilterOptions.academicYears.map((option) => (
+                  <option key={option}>{option}</option>
+                ))}
+              </select>
             </label>
           )}
           {domain === "supervisors" && (
@@ -303,6 +352,11 @@ function OperationsDirectory({ domain }: { domain: OperationDomain }) {
             {t.refresh}
           </button>
         </form>
+        {(((domain === "students" || domain === "supervisors") &&
+          !academicFilterOptions.departments.length) ||
+          (domain === "students" && !academicFilterOptions.academicYears.length)) && (
+          <p className="academic-filter-notice">{academicFiltersContent.unavailable}</p>
+        )}
 
         {!result ? (
           <div className="academic-empty is-loading" role="status">

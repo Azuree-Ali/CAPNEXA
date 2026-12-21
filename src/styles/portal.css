@@ -130,7 +130,9 @@
   cursor: default;
 }
 .portal-count {
-  margin-left: auto;
+  margin-inline-start: auto;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
   background: var(--capnexa-brand-100);
   color: var(--capnexa-brand-700);
   border-radius: 999px;
@@ -381,6 +383,7 @@
   overflow-y: auto;
   color: var(--portal-text);
 }
+
 .portal-help > .portal-icon {
   float: right;
 }
@@ -391,6 +394,89 @@
 .portal-help p {
   margin: 12px 0;
   line-height: 1.6;
+}
+.portal-help.workspace-guide {
+  background: var(--capnexa-surface);
+  color: var(--capnexa-heading);
+  padding: clamp(16px, 3vw, 24px);
+  max-width: 490px;
+  overscroll-behavior: contain;
+}
+.portal-help.workspace-guide header,
+.portal-help.workspace-guide header span,
+.portal-help.workspace-guide a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.portal-help.workspace-guide header span {
+  font-size: 13px;
+  color: var(--capnexa-brand-700);
+  font-weight: 650;
+}
+.portal-help.workspace-guide h2 {
+  font-size: 21px;
+  margin: 6px 0 18px;
+  letter-spacing: -0.025em;
+}
+.portal-help.workspace-guide ol {
+  display: grid;
+  gap: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.portal-help.workspace-guide li {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 11px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--capnexa-body);
+}
+.portal-help.workspace-guide li span {
+  display: grid;
+  place-items: center;
+  height: 26px;
+  color: var(--capnexa-brand-700);
+  background: var(--capnexa-brand-50);
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+}
+.portal-help.workspace-guide a {
+  margin-top: 20px;
+  min-height: 44px;
+  padding: 8px 14px;
+  background: var(--capnexa-brand-700);
+  color: var(--capnexa-surface);
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--capnexa-control-radius);
+}
+.portal-help.workspace-guide a:hover {
+  background: var(--capnexa-brand-900);
+}
+.portal-help.workspace-guide a:dir(rtl) svg {
+  transform: scaleX(-1);
+}
+.portal-help.workspace-guide :is(button, a):focus-visible {
+  outline: 2px solid var(--capnexa-brand-600);
+  outline-offset: 2px;
+}
+.portal-help.workspace-guide footer {
+  margin-top: 18px;
+  border-top: 1px solid var(--capnexa-border);
+  padding-top: 12px;
+  display: grid;
+  gap: 6px;
+}
+.portal-help.workspace-guide footer p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--capnexa-body);
+  line-height: 1.5;
 }
 @media (max-width: 1023px) {
   .portal-sidebar {
@@ -1557,7 +1643,7 @@
 }
 .dashboard-metrics {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--dashboard-gap);
 }
 .dashboard-metrics a,
@@ -2157,4 +2243,187 @@
 .dashboard-shortcuts a:hover {
   border-color: var(--capnexa-brand-600);
   text-decoration: underline;
+}
+
+.admin-record {
+  overflow-wrap: anywhere;
+}
+.admin-record a {
+  min-inline-size: 44px;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.admin-record .record-grid,
+.admin-record .record-names {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1.25rem;
+}
+.admin-record .record-names {
+  gap: 1rem;
+}
+.admin-record .record-panel {
+  min-width: 0;
+  background: var(--capnexa-surface);
+  border: 1px solid var(--capnexa-border);
+  border-radius: var(--capnexa-card-radius);
+  padding: clamp(1rem, 2vw, 1.65rem);
+}
+.record-panel h2 {
+  font-size: 1.22rem;
+  margin: 0 0 1rem;
+  letter-spacing: -0.02em;
+}
+.admin-record .record-panel p,
+.admin-record .record-panel small {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--capnexa-body);
+  display: block;
+}
+.admin-record form {
+  display: grid;
+  gap: 1rem;
+  margin-block-start: 1.2rem;
+}
+.admin-record form + form {
+  border-block-start: 1px solid var(--capnexa-border);
+  padding-block-start: 1.25rem;
+}
+.admin-record label {
+  display: grid;
+  min-width: 0;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.admin-record input {
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  font-weight: 400;
+  color: var(--capnexa-heading);
+  background: var(--capnexa-surface);
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--capnexa-muted);
+  border-radius: var(--capnexa-control-radius);
+}
+.admin-record button {
+  justify-self: start;
+  background: var(--capnexa-brand-600);
+  color: var(--capnexa-surface);
+  border-color: transparent;
+  cursor: pointer;
+}
+.admin-record button:hover {
+  background: var(--capnexa-brand-700);
+}
+.admin-record button.secondary,
+.admin-record button:disabled {
+  background: var(--capnexa-brand-50);
+  color: var(--capnexa-brand-700);
+}
+.admin-record button:disabled {
+  cursor: default;
+  color: var(--capnexa-body);
+}
+.admin-record [role="alert"],
+.admin-record .record-panel [role="alert"] {
+  color: var(--capnexa-danger);
+}
+.admin-record .record-filters {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto;
+  align-items: end;
+  margin: 0 0 1.5rem;
+}
+.admin-record table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: start;
+}
+.admin-record :is(td, th) {
+  text-align: start;
+  padding: 0.85rem;
+  border-block-end: 1px solid var(--capnexa-border);
+  font-size: 0.94rem;
+}
+.admin-record thead {
+  background: var(--capnexa-canvas);
+  color: var(--capnexa-body);
+}
+.admin-record thead th {
+  font-size: 0.82rem;
+}
+.record-footer,
+.record-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  font-size: 0.93rem;
+  color: var(--capnexa-body);
+  padding-block-start: 1rem;
+}
+.record-row {
+  border-block-start: 1px solid var(--capnexa-border);
+  padding-block: 0.75rem;
+}
+.record-row strong {
+  color: var(--capnexa-heading);
+}
+.record-footer span:first-child {
+  margin-inline-end: auto;
+}
+@media (max-width: 850px) {
+  .admin-record .record-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-record .record-filters {
+    grid-template-columns: 1fr auto;
+  }
+  .admin-record .record-filters label {
+    grid-column: 1/-1;
+  }
+  .admin-record .record-filters button {
+    width: 100%;
+  }
+}
+@media (max-width: 620px) {
+  .admin-record .record-names {
+    grid-template-columns: 1fr;
+  }
+  .admin-record table,
+  .admin-record tbody,
+  .admin-record tr {
+    display: block;
+  }
+  .admin-record tr {
+    padding-block: 0.75rem;
+    border-block-start: 1px solid var(--capnexa-border);
+  }
+  .admin-record thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .admin-record :is(th, td) {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    justify-content: space-between;
+    border: 0;
+    padding: 0.22rem 0;
+  }
+  .admin-record td::before {
+    content: attr(data-label);
+    font-size: 0.82rem;
+    color: var(--capnexa-body);
+  }
+  .admin-record td small {
+    margin-inline-start: 0.1rem;
+  }
 }

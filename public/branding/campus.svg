@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 160" fill="none" stroke="#89f5e7" stroke-width="1.4" stroke-linejoin="round">
+<defs>
+<g id="column"><path d="M0 0h18v5H0zM3 5v61h12V5M7 8v54m4 0V8M0 66h18v5H0z"/></g>
+<g id="window"><path d="M0 0v-28a7 7 0 0 1 14 0V0H0zm7 0v-34m-7 12h14"/></g>
+<g id="wing"><path d="M0 0h139v7H0zM5 7v53h130V7M0 60h140"/><use href="#window" x="16" y="51"/><use href="#window" x="46" y="51"/><use href="#window" x="76" y="51"/><use href="#window" x="106" y="51"/></g>
+</defs>
+<g opacity=".35"><circle cx="240" cy="141" r="129"/><circle cx="240" cy="141" r="115"/><path d="M20 50h93m-54 9h70m218-30h72m-52 9h83M5 144h470"/></g>
+<use href="#wing" x="18" y="84"/><use href="#wing" x="323" y="84"/>
+<path d="M240 24V2l25 5-25 6M140 59l100-35 100 35v7H140zM160 59l80-28 80 28H160zM150 66v6h180v-6M150 143h180v6H150zM144 149h192v6H144zM138 155h204v5H138z"/>
+<circle cx="240" cy="47" r="7"/>
+<use href="#column" x="155" y="72"/><use href="#column" x="185" y="72"/><use href="#column" x="215" y="72"/><use href="#column" x="247" y="72"/><use href="#column" x="277" y="72"/><use href="#column" x="307" y="72"/>
+</svg>

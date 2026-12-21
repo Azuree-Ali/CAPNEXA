@@ -1,10 +1,10 @@
 import { connected } from "@/lib/api/api-client";
 import { portalCopy as copy } from "./portal.content";
 import { WorkspaceSearch } from "./WorkspaceSearch";
-import { workspaceRoutes } from "@/app/router/workspace-routes";
+import { searchableRoutes } from "@/app/router/workspace-routes";
 import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, CircleHelp, Search, Menu } from "lucide-react";
+import { CircleHelp, Search, Menu } from "lucide-react";
 import { BrandLogo } from "../branding/BrandLogo";
 import { UserIdentity } from "./UserIdentity";
 import type { PortalIdentity, PortalRole } from "../../config/navigation";
@@ -33,16 +33,17 @@ export function Topbar({
   const search = query.trim().toLowerCase();
   const destinations =
     role === "Admin"
-      ? workspaceRoutes.map(({ path, content }) => ({
+      ? searchableRoutes.map(({ path, content }) => ({
           label: content.title,
           tab: "",
           id: "/admin/" + path,
           terms: content.description,
         }))
       : [];
-  const profileSections = connected
-    ? [{ label: copy.accountProfile, tab: "", id: base, terms: copy.accountTerms }]
-    : copy.profileSections;
+  const profileSections =
+    connected || role === "Admin"
+      ? [{ label: copy.accountProfile, tab: "", id: base, terms: copy.accountTerms }]
+      : copy.profileSections;
   const results = search
     ? [...profileSections, ...destinations].filter(
         (s) =>
@@ -162,17 +163,6 @@ export function Topbar({
       </div>
       <div className="portal-topbar-actions">
         {role === "Admin" && <WorkspaceSearch />}
-        {/* BACKEND: Supply notification items and unread count before enabling the bell. */}
-        <button
-          type="button"
-          className="portal-icon portal-bell"
-          disabled={role !== "Admin"}
-          onClick={() => navigate("/admin/notifications")}
-          aria-label={copy.notifications}
-          title={copy.notifications}
-        >
-          <Bell size={20} />
-        </button>
         <button
           type="button"
           className="portal-icon portal-help-btn"

@@ -1,9 +1,9 @@
-import { connected, currentUser } from "@/lib/api/api-client";
+import { connected, currentUser, adminName, subscribeSession } from "@/lib/api/api-client";
 import { SiteFooter } from "./SiteFooter";
 import { branding } from "../branding/branding.content";
-import { useEffect, useRef, useState } from "react";
+import { useSyncExternalStore, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { X } from "lucide-react";
+import { WorkspaceHelp } from "./WorkspaceHelp";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { previewIdentity } from "../../config/navigation";
@@ -16,12 +16,13 @@ export function DashboardShell({ role, children }: { role: PortalRole; children:
   const help = useRef<HTMLDialogElement>(null);
   const menuButton = useRef<HTMLElement | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const identity = currentUser();
+  const name = useSyncExternalStore(subscribeSession, adminName);
+  const identity = role === "Admin" ? name : currentUser();
   const user = identity
     ? {
         name: [identity.firstName, identity.lastName].join(" "),
         initials: (identity.firstName[0] ?? "") + (identity.lastName[0] ?? ""),
-        title: role,
+        title: connected ? role : previewIdentity[role].title,
       }
     : previewIdentity[role];
   function closeDrawer() {
@@ -99,24 +100,7 @@ export function DashboardShell({ role, children }: { role: PortalRole; children:
           {branding.close}
         </button>
       </dialog>
-      <dialog
-        ref={help}
-        className="portal-help"
-        aria-labelledby="portal-help-title"
-        data-backdrop-close
-      >
-        <button
-          className="portal-icon"
-          autoFocus
-          onClick={() => help.current?.close()}
-          aria-label={copy.closeHelp}
-        >
-          <X size={20} />
-        </button>
-        <h2 id="portal-help-title">{copy.helpTitle}</h2>
-        <p>{connected ? copy.liveHelp : copy.previewHelp}</p>
-        {role === "Admin" && <p>{copy.notificationHelp}</p>}
-      </dialog>
+      <WorkspaceHelp role={role} dialog={help} />
     </div>
   );
 }

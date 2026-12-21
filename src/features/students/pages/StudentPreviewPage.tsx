@@ -134,7 +134,6 @@ export function StudentPreviewPage() {
           {student.project === exampleStudent.project && (
             <section className="academic-records academic-panel academic-result">
               <h2>{context.context}</h2>
-              <Link to={context.timelineRoute}>{context.timeline}</Link>
             </section>
           )}
         </>

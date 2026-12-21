@@ -1,6 +1,5 @@
 import { recoveryCopy as copy } from "@/features/auth/content/recovery.content";
 import { Link } from "react-router-dom";
-import { ArrowLeft, RotateCcwKey } from "lucide-react";
 import { ForgotPasswordForm } from "../components/ForgotPasswordForm";
 import { BrandLogo } from "../../../components/branding/BrandLogo";
 import { connected } from "@/lib/api/api-client";
@@ -19,17 +18,17 @@ export function ForgotPasswordPage() {
           </div>
           <div className="recovery-glyph">
             <span>
-              <RotateCcwKey size={22} />
+              <copy.icons.reset aria-hidden="true" size={22} />
             </span>
           </div>
-          <h1>{copy.resetYourPassword}</h1>
+          <h1>{connected ? copy.liveTitle : copy.resetYourPassword}</h1>
           <p>
             {connected ? copy.liveUnavailable : copy.enterTheEmailAddressAssociatedWithYourAccount}
           </p>
         </div>
         {!connected && <ForgotPasswordForm />}
         <Link to="/login" className="back-link">
-          <ArrowLeft size={16} />
+          <copy.icons.back aria-hidden="true" size={16} />
           {copy.backToSignIn}
         </Link>
       </div>

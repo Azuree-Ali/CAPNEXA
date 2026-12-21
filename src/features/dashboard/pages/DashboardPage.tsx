@@ -1,36 +1,29 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { connected } from "@/lib/api/api-client";
-import { CountUp } from "@/lib/motion/CountUp";
 import { DashboardPriorities } from "../components/DashboardPriorities";
 import { dashboardContent as copy } from "../content/dashboard.content";
-import {
-  AllocationList,
-  ApprovalsTable,
-  DashboardDate,
-  DashboardPanel,
-  HealthChart,
-  LifecycleChart,
-} from "../components/DashboardPanels";
+import { AllocationList, QueueList } from "../components/DashboardPanels";
+import { refreshOverview, useOverview } from "../hooks/overview";
+import "@/styles/overview.css";
 
 export function DashboardPage() {
+  const state = useOverview();
   useEffect(() => {
     document.title = copy.documentTitle;
+    if (connected) refreshOverview();
   }, []);
-  const total = copy.demo.stages.reduce((sum, stage) => sum + stage.count, 0);
-  const values = {
-    total,
-    active: copy.demo.active,
-    pending: copy.demo.proposals.length,
-    overdue: copy.demo.deadlines.filter((deadline) => deadline.overdue).length,
-    supervisors: copy.demo.supervisors.length,
-  };
-
   function exportOverview() {
-    const rows = [
-      [copy.metricColumn, copy.valueColumn],
-      ...copy.metrics.map(({ id, label }) => [label, String(values[id])]),
-    ];
+    const rows = [[copy.metricColumn, copy.valueColumn]];
+    for (const { id, label } of [
+      ...copy.metrics,
+      { id: "proposals" as const, label: copy.work.queues.proposals.title },
+      { id: "assignments" as const, label: copy.work.queues.assignments.title },
+    ]) {
+      const result = state[id];
+      if (typeof result !== "object") return;
+      rows.push([label, String(result.totalCount)]);
+    }
     const csv = rows
       .map((row) => row.map((cell) => '"' + cell.replaceAll('"', '""') + '"').join(","))
       .join("\r\n");
@@ -41,13 +34,14 @@ export function DashboardPage() {
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-
   return (
     <div className="admin-dashboard">
       <header className="dashboard-heading">
+        <img src={copy.campusImage} alt="" className="campus-illustration" />
         <div>
           <div className="dashboard-context">
-            {connected && <span>{copy.liveContext}</span>}
+            <copy.icons.campus size={17} aria-hidden="true" />
+            {copy.liveContext}
             <span className="dashboard-mode" data-connected={connected}>
               {connected ? copy.live : copy.preview}
             </span>
@@ -55,134 +49,72 @@ export function DashboardPage() {
           <h1>{copy.title}</h1>
           <p>{copy.description}</p>
         </div>
-        {!connected && (
-          <button type="button" className="dashboard-primary" onClick={exportOverview}>
-            <copy.icons.export size={17} aria-hidden="true" />
-            {copy.export}
+        <div className="overview-actions">
+          <button
+            type="button"
+            onClick={() => refreshOverview()}
+            title={copy.refresh}
+            aria-label={copy.refresh}
+          >
+            <copy.icons.refresh size={17} aria-hidden="true" />
           </button>
-        )}
+          {!connected && (
+            <button type="button" onClick={exportOverview}>
+              <copy.icons.export size={16} aria-hidden="true" />
+              {copy.export}
+            </button>
+          )}
+        </div>
       </header>
-
-      <DashboardPriorities />
-
-      {connected ? (
-        <section className="dashboard-live-shortcuts" aria-labelledby="dashboard-shortcuts-title">
-          <h2 id="dashboard-shortcuts-title">{copy.quickLinksLabel}</h2>
-          <DashboardShortcuts items={copy.liveShortcuts} />
-        </section>
-      ) : (
-        <section className="dashboard-snapshot" aria-labelledby="dashboard-snapshot-title">
-          <header>
-            <h2 id="dashboard-snapshot-title">{copy.snapshotTitle}</h2>
-            <p>{copy.cohort}</p>
-          </header>
-          <ul className="dashboard-metrics">
-            {copy.metrics.map(({ id, label, detail, route, icon: Icon }) => (
+      <section className="dashboard-snapshot" aria-labelledby="dashboard-snapshot-title">
+        <header>
+          <h2 id="dashboard-snapshot-title">{copy.snapshotTitle}</h2>
+          <p>{copy.cohort}</p>
+        </header>
+        <ul className="dashboard-metrics">
+          {copy.metrics.map(({ id, label, route, detail, icon: Icon }) => {
+            const result = state[id];
+            return (
               <li key={id}>
                 <Link to={route} data-metric={id}>
-                  <span className="dashboard-metric-top">
-                    <span className="dashboard-metric-icon">
-                      <Icon size={19} aria-hidden="true" />
-                    </span>
-                    <copy.icons.external size={15} aria-hidden="true" />
+                  <span className="dashboard-metric-icon">
+                    <Icon size={23} aria-hidden="true" />
                   </span>
-                  <span>{label}</span>
-                  <strong>
-                    <CountUp value={values[id]} />
+                  <span className="metric-body">
+                    {label}
+                    <small>{detail}</small>
+                  </span>
+                  <strong
+                    role="status"
+                    className={
+                      typeof result === "object" ? undefined : "dashboard-metric-unavailable"
+                    }
+                  >
+                    {typeof result === "object"
+                      ? result.totalCount.toLocaleString("en")
+                      : result === "failed"
+                        ? copy.unavailable
+                        : copy.loading}
                   </strong>
-                  <small>{detail}</small>
                 </Link>
+                {result === "failed" && (
+                  <button className="dashboard-queue-retry" onClick={() => refreshOverview([id])}>
+                    {copy.work.retry(label)}
+                  </button>
+                )}
               </li>
-            ))}
-          </ul>
-
-          <div className="dashboard-grid">
-            <div className="dashboard-primary-column">
-              <DashboardPanel {...copy.lifecycle}>
-                <LifecycleChart total={total} />
-              </DashboardPanel>
-
-              <DashboardPanel
-                {...copy.approvals}
-                link={{ route: copy.approvals.route, label: copy.approvals.link }}
-              >
-                <ApprovalsTable rows={copy.demo.proposals} />
-              </DashboardPanel>
-
-              <DashboardPanel
-                {...copy.allocation}
-                link={{ route: copy.allocation.route, label: copy.allocation.link }}
-              >
-                <AllocationList rows={copy.demo.supervisors} />
-              </DashboardPanel>
-              <DashboardShortcuts items={copy.quickLinks} />
-            </div>
-
-            <div className="dashboard-secondary-column">
-              <DashboardPanel {...copy.health}>
-                <HealthChart />
-              </DashboardPanel>
-
-              <DashboardPanel
-                {...copy.deadlines}
-                link={{ route: copy.deadlines.route, label: copy.deadlines.link }}
-              >
-                <ul className="dashboard-event-list">
-                  {copy.demo.deadlines.map((item) => (
-                    <li key={item.label}>
-                      <span className="dashboard-event-icon">
-                        <copy.icons.calendar size={16} aria-hidden="true" />
-                      </span>
-                      <div>
-                        <strong>{item.label}</strong>
-                        <small>
-                          {item.project} · <DashboardDate value={item.date} />
-                        </small>
-                        <span className="dashboard-status">{item.status}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </DashboardPanel>
-
-              <DashboardPanel
-                title={copy.activity.title}
-                description={copy.activity.description}
-                link={{ route: copy.activity.route, label: copy.activity.link }}
-              >
-                <ul className="dashboard-event-list">
-                  {copy.demo.activity.map((item) => (
-                    <li key={item.label}>
-                      <span className="dashboard-event-icon">
-                        <copy.icons.activity size={16} aria-hidden="true" />
-                      </span>
-                      <div>
-                        <strong>{item.label}</strong>
-                        <small>
-                          <DashboardDate value={item.date} />
-                        </small>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </DashboardPanel>
-            </div>
-          </div>
-        </section>
-      )}
+            );
+          })}
+        </ul>
+      </section>
+      <DashboardPriorities />
+      <div className="overview-lists">
+        <AllocationList />
+        <div className="overview-queues">
+          <QueueList queue="proposals" />
+          <QueueList queue="assignments" />
+        </div>
+      </div>
     </div>
-  );
-}
-
-function DashboardShortcuts({ items }: { items: typeof copy.quickLinks }) {
-  return (
-    <nav className="dashboard-shortcuts" aria-label={copy.quickLinksLabel}>
-      {items.map(({ label, route }) => (
-        <Link key={route} to={route}>
-          {label}
-          <copy.icons.external size={14} aria-hidden="true" />
-        </Link>
-      ))}
-    </nav>
   );
 }

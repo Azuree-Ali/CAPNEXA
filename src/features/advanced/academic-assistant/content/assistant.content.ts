@@ -27,10 +27,10 @@ export const assistantContent: AssistantContent = {
   answerHeading: "Answer from the knowledge base",
   entries: [
     {
-      question: "When is the design specification due?",
-      terms: ["design specification", "design deadline"],
-      answer: "Campus Atlas has its design specification scheduled for 15 December.",
-      source: { label: "Atlas milestone schedule", route: "/admin/milestones/timeline" },
+      question: "Who supervises Campus Atlas?",
+      terms: ["supervises", "atlas supervisor"],
+      answer: "Dr. Olivia Bennett supervises Campus Atlas.",
+      source: { label: "Atlas project", route: "/admin/projects/1" },
     },
     {
       question: "What feedback was given on the design brief?",

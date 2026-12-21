@@ -73,7 +73,7 @@ export const reportsContent: ReportsContent = {
           department: "Computer Science",
           academicYear: "2025–2026",
           metric: "2 available slots",
-          source: "/admin/supervisors/olivia-bennett",
+          source: "/admin/supervisors",
         },
       ],
     },

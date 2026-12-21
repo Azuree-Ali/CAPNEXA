@@ -1,6 +1,5 @@
 import { recoveryCopy as copy } from "@/features/auth/content/recovery.content";
 import { useState, type FormEvent } from "react";
-import { ArrowRight, CheckCircle2, LoaderCircle } from "lucide-react";
 import { EmailField } from "./EmailField";
 import { FormFeedback } from "./FormFeedback";
 import { validateRecovery } from "../schemas/password.schema";
@@ -27,7 +26,7 @@ export function ForgotPasswordForm() {
       className="auth-form recovery-form"
     >
       <p className="recovery-notice">
-        <CheckCircle2 size={18} aria-hidden="true" />
+        <copy.icons.info size={18} aria-hidden="true" />
         <span>{copy.previewNotice}</span>
       </p>
       <EmailField
@@ -45,13 +44,13 @@ export function ForgotPasswordForm() {
       <button type="submit" className="primary-button" disabled={pending}>
         {pending ? (
           <>
-            <LoaderCircle size={18} className="spin" />
+            <copy.icons.pending aria-hidden="true" size={18} className="spin" />
             {copy.sendingRequest}
           </>
         ) : (
           <>
             {copy.sendResetInstructions}
-            <ArrowRight size={18} />
+            <copy.icons.submit aria-hidden="true" size={18} />
           </>
         )}
       </button>

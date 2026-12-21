@@ -1,6 +1,9 @@
+import type { AdminProposalDetailDto } from "@/features/proposals/types/proposals.types";
+
 export type OperationDomain = "students" | "supervisors" | "proposals" | "assignments";
 export type ProposalStatus = "PendingReview" | "Approved" | "Rejected";
-export type Change = "activate" | "deactivate" | "capacity" | "approve" | "reject" | "assign";
+export type RecordChange = "activate" | "deactivate" | "capacity" | "assign";
+export type Change = RecordChange | "approve" | "reject";
 export interface OperationFilters {
   status?: ProposalStatus;
   department?: string;
@@ -27,7 +30,7 @@ export interface Listing {
 }
 export type RecordField = [label: string, value: string];
 export interface RecordAction {
-  change: Change;
+  change: RecordChange;
   targetId: string;
   targetTitle: string;
   label: string;
@@ -46,7 +49,8 @@ export interface RecordSection {
 export interface Detail {
   title: string;
   fields: RecordField[];
-  actions: Change[];
+  actions: RecordChange[];
   sections?: RecordSection[];
+  proposal?: AdminProposalDetailDto;
   capacity?: { assigned: number; maximum: number };
 }

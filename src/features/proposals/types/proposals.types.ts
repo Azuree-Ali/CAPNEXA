@@ -66,3 +66,39 @@ export interface ReviewProjectProposalDto {
   decision: string;
   reason: string | null;
 }
+
+export type ProposalComparisonStatus = "Approved" | "PendingReview";
+export type ProposalDecision = "approve" | "reject";
+export type RejectionReason =
+  | "historicalDuplicate"
+  | "currentDuplicate"
+  | "unclear"
+  | "departmentStandards"
+  | "complexity"
+  | "other";
+
+export interface ProposalComparisonQueryDto {
+  search: string;
+  academicYearStart?: number;
+  status?: ProposalComparisonStatus;
+  page: number;
+  pageSize: number;
+}
+
+export interface ProposalComparisonItemDto {
+  projectId: number;
+  title: string;
+  description: string | null;
+  academicYear: string;
+  status: ProposalComparisonStatus;
+}
+
+export interface ProposalComparisonPageDto {
+  items: ProposalComparisonItemDto[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  currentAcademicYearStart: number;
+  historicalYearStarts: number[];
+}

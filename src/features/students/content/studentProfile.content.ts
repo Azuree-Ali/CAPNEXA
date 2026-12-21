@@ -53,16 +53,12 @@ export const studentForm = {
 export interface StudentAcademicContext {
   displayId: string;
   context: string;
-  timeline: string;
-  timelineRoute: string;
   currentTeam: string;
   currentProject: string;
 }
 export const studentAcademicContext: StudentAcademicContext = {
   displayId: "ST-001",
   context: "Academic progress",
-  timeline: "View project milestones",
-  timelineRoute: "/admin/milestones/timeline",
   currentTeam: "Current team",
   currentProject: "Current project",
 };

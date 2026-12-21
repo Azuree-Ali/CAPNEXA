@@ -28,9 +28,6 @@ export interface OperationsContent {
     | "preview"
     | "previewMissing"
     | "previewUnavailable"
-    | "previewTools"
-    | "proposalDemo"
-    | "supervisorDemo"
     | "search"
     | "retry"
     | "loading"
@@ -150,9 +147,6 @@ export const operations: OperationsContent = {
     preview: "Demonstration data · Changes stay in this tab until reload.",
     previewMissing: "This demonstration record is unavailable.",
     previewUnavailable: "This demonstration change is no longer available. Refresh and try again.",
-    previewTools: "Add or edit demonstration students",
-    proposalDemo: "Demonstration proposal dossier",
-    supervisorDemo: "Demonstration faculty profile",
     search: "Search records",
     retry: "Retry",
     loading: "Loading records…",

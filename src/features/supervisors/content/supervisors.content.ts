@@ -22,7 +22,7 @@ export const supervisorsContent: SupervisorsContent = {
   records: [
     {
       cells: ["Dr. Olivia Bennett", "Distributed systems", "1 of 3 assigned"],
-      route: "/admin/supervisors/olivia-bennett",
+      route: "/admin/supervisors",
     },
   ],
   links: [],

@@ -50,6 +50,16 @@ test("overview reads both queue totals, distinguishes empty and failed, and retr
     route.fulfill({ json: { items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 } }),
   );
 
+  await page.route(origin + "/api/Admin/Supervisors?*", (route) =>
+    route.fulfill({ json: { items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 } }),
+  );
+  let projectsFailed = true;
+  await page.route(origin + "/api/Admin/AssignedProjects?*", (route) => {
+    expect(new URL(route.request().url()).searchParams.get("pageSize")).toBe("1");
+    return projectsFailed
+      ? route.fulfill({ status: 503, json: {} })
+      : route.fulfill({ json: { items: [], page: 1, pageSize: 1, totalCount: 0, totalPages: 0 } });
+  });
   let proposalsRead = 0;
   let assignmentsRead = 0;
   const releaseProposals = Promise.withResolvers<void>();
@@ -93,10 +103,19 @@ test("overview reads both queue totals, distinguishes empty and failed, and retr
   }
   await expect(page.getByText("27 proposals awaiting review", { exact: true })).toBeVisible();
   await expectReadable(page.getByText("Queue count unavailable", { exact: true }));
-  await expect(page.getByRole("region", { name: "Cohort snapshot" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Cohort snapshot" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Project health status" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Export preview" })).toHaveCount(0);
 
+  await expect(page.locator("[data-metric=projects]")).toContainText("Count unavailable");
+  await expect(page.locator(".portal-sidebar a[href='/admin/projects'] .portal-count")).toHaveCount(
+    0,
+  );
+  projectsFailed = false;
+  await page.getByRole("button", { name: "Retry Projects" }).click();
+  await expect(page.locator(".dashboard-metrics strong")).toHaveText(["0", "0", "0"]);
+  await expect(page.locator(".portal-sidebar .portal-count")).toHaveText(["0", "0", "0", "27"]);
+  await expect(page.locator("main")).not.toContainText(/Campus Atlas|Olivia Bennett|Library Lens/);
   const firstProposalReads = proposalsRead;
   const firstAssignmentReads = assignmentsRead;
   shouldFail = false;
@@ -108,6 +127,13 @@ test("overview reads both queue totals, distinguishes empty and failed, and retr
     page.getByText("No approved projects awaiting assignment", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText("27 proposals awaiting review", { exact: true })).toBeVisible();
+  await expect(page.locator(".portal-sidebar .portal-count")).toHaveText([
+    "0",
+    "0",
+    "0",
+    "27",
+    "0",
+  ]);
   expect(proposalsRead).toBe(firstProposalReads);
   expect(assignmentsRead).toBe(firstAssignmentReads + 1);
   await expect(page.getByRole("link", { name: "View audit logs" })).toHaveAttribute(

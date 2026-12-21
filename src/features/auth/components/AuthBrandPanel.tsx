@@ -1,5 +1,5 @@
 import { loginCopy as copy } from "@/features/auth/content/login.content";
-import { StitchIcon } from "./StitchIcon";
+
 import { BrandLogo } from "../../../components/branding/BrandLogo";
 export function AuthBrandPanel() {
   return (
@@ -81,15 +81,16 @@ export function AuthBrandPanel() {
         <circle cx="610" cy="590" r="5" fill="#808dc2" />
         <circle cx="490" cy="730" r="4" fill="#316bf3" />
       </svg>
+      <img className="staff-campus" src={copy.campus} alt="" />
       <div className="brand-content">
         <BrandLogo variant="panel" tagline />
-        <h1>{copy.yourCapstoneJourneyConnected}</h1>
-        <p className="brand-intro">{copy.manageCapstoneWorkFromProposalToEvaluation}</p>
+        <h1>{copy.brandHeading}</h1>
+        <p className="brand-intro">{copy.brandIntro}</p>
         <div className="feature-list">
-          {copy.features.map(({ icon, title, text }) => (
+          {copy.features.map(({ icon: Icon, title, text }) => (
             <div className="feature-card" key={title}>
               <span className="feature-icon">
-                <StitchIcon name={icon} size={20} />
+                <Icon size={20} aria-hidden="true" />
               </span>
               <div>
                 <h2>{title}</h2>

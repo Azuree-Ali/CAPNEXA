@@ -93,7 +93,7 @@ test("assigns a verified candidate only after a confirmed server response", asyn
   expect(assigned).toBe(true);
 });
 
-test("proposals expose team and review details while connected milestones stay read-only", async ({
+test("proposals expose team and review details while removed milestones stay hidden", async ({
   page,
 }) => {
   const proposalId = 12;
@@ -126,6 +126,7 @@ test("proposals expose team and review details while connected milestones stay r
     leaderName: "Alex Morgan",
   };
   let decision = "PendingReview";
+  let rejectionAttempts = 0;
   const detail = () => ({
     ...summary,
     status: decision,
@@ -135,7 +136,8 @@ test("proposals expose team and review details while connected milestones stay r
       decision === "Rejected"
         ? {
             decision,
-            reason: "Clarify scope",
+            reason:
+              "Rejection reason: Unclear scope or weak technical objectives. Additional notes: Clarify scope",
             reviewedByUserId: "admin",
             reviewedByName: "Test Admin",
             reviewedAt: "2026-10-02T10:00:00Z",
@@ -158,12 +160,18 @@ test("proposals expose team and review details while connected milestones stay r
       }
       case "/api/Admin/ProjectProposals/12":
         return route.fulfill({ json: detail() });
+      case "/api/Admin/ProjectProposals/12/comparison-candidates":
+        return route.fulfill({ status: 404 });
       case "/api/Admin/ProjectProposals/12/review":
         expect(route.request().method()).toBe("PUT");
         expect(route.request().postDataJSON()).toEqual({
           decision: "Rejected",
-          reason: "Clarify scope",
+          reason:
+            "Rejection reason: Unclear scope or weak technical objectives. Additional notes: Clarify scope",
         });
+        rejectionAttempts++;
+        if (rejectionAttempts === 1)
+          return route.fulfill({ status: 503, json: { message: "Fixture retry" } });
         decision = "Rejected";
         return route.fulfill({ json: detail() });
       default:
@@ -177,20 +185,26 @@ test("proposals expose team and review details while connected milestones stay r
   await page.getByRole("link", { name: "Proposals", exact: true }).click();
   await page.getByRole("button", { name: summary.title }).click();
   await expect(page.getByText("Alex Morgan (Team leader)")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Project archive" }).getByRole("alert"),
+  ).toContainText("archive is unavailable");
   await page.getByRole("button", { name: "Reject proposal" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Decision reason").fill("Clarify scope");
+  await dialog.getByLabel("Rejection reason").selectOption("unclear");
+  await dialog.getByLabel("Additional notes").fill("Clarify scope");
+  await dialog.getByRole("button", { name: "Confirm change" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("could not be saved");
+  await expect(dialog.getByLabel("Additional notes")).toHaveValue("Clarify scope");
+  await expect(dialog.getByLabel("Rejection reason")).toHaveValue("unclear");
   await dialog.getByRole("button", { name: "Confirm change" }).click();
   await expect(page.getByText("No matching records.")).toBeVisible();
+  expect(rejectionAttempts).toBe(2);
   await page.getByLabel("Status", { exact: true }).selectOption("Rejected");
   await page.getByRole("button", { name: summary.title }).click();
   await expect(page.getByText("Clarify scope")).toBeVisible();
   await expect(page.locator("main").getByText("Test Admin", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Reject proposal" })).toHaveCount(0);
-  await page.getByRole("link", { name: "Milestones", exact: true }).click();
-  await expect(
-    page.getByText("Milestone editing awaits role ownership", { exact: false }),
-  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Milestones" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add milestone" })).toHaveCount(0);
 });
 

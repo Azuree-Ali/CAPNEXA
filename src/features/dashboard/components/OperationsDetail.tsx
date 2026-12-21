@@ -2,6 +2,7 @@ import { connected } from "@/lib/api/api-client";
 import { TableSkeleton } from "@/components/feedback/Skeleton";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, CheckCircle2, X } from "lucide-react";
+import { ManualProposalReview } from "@/features/proposals/components/ManualProposalReview";
 import { SupervisorPicker } from "@/features/assignments/components/SupervisorPicker";
 import { operationPages, operations as copy } from "../content/operations.content";
 import { applyChange, loadDetail } from "../hooks/operations";
@@ -11,16 +12,16 @@ import type {
   Entry,
   OperationDomain,
   RecordAction,
+  RecordChange,
   RecordField,
 } from "../types/operations.types";
 
 const t = copy.text;
 const maxCapacity = 20;
-const maxReasonLength = 2000;
 type Result = { data: Detail } | { error: string } | null;
 
 interface DialogTarget {
-  action: Change;
+  action: RecordChange;
   id: string;
   title: string;
   isSubrecord: boolean;
@@ -81,10 +82,15 @@ export function OperationsDetail({
     return () => abort.abort();
   }, [domain, row, revision]);
 
-  function openChange(change: Change) {
+  function openChange(change: RecordChange) {
     setError("");
     setSubSuccess("");
-    setTarget({ action: change, id: row.id, title: data?.title ?? row.title, isSubrecord: false });
+    setTarget({
+      action: change,
+      id: row.id,
+      title: data?.title ?? row.title,
+      isSubrecord: false,
+    });
     setValue(change === "capacity" && data?.capacity ? String(data.capacity.maximum) : "");
     dialog.current?.showModal();
   }
@@ -119,11 +125,6 @@ export function OperationsDetail({
       setError(t.requiredSupervisor);
       return;
     }
-    if ((action === "reject" && !value.trim()) || value.length > maxReasonLength) {
-      setError(t.reasonRequired);
-      return;
-    }
-
     const request = new AbortController();
     writeRequest.current = request;
     setBusy(true);
@@ -164,7 +165,7 @@ export function OperationsDetail({
           {data?.title ?? row.title}
         </h1>
         <p>{operationPages[domain].description}</p>
-        {data && data.actions.length > 0 && (
+        {data && !data.proposal && data.actions.length > 0 && (
           <div className="operation-actions">
             {data.actions.map((item) => {
               const Icon = copy.actionIcons[item];
@@ -251,7 +252,9 @@ export function OperationsDetail({
                         <button
                           type="button"
                           className="operation-subaction"
-                          onClick={() => openSubrecordChange(record.action!)}
+                          onClick={() => {
+                            if (record.action) openSubrecordChange(record.action);
+                          }}
                         >
                           {record.action.label}
                         </button>
@@ -265,6 +268,13 @@ export function OperationsDetail({
               )}
             </section>
           ))}
+          {data.proposal?.status === "PendingReview" && (
+            <ManualProposalReview
+              key={data.proposal.projectId}
+              proposal={data.proposal}
+              onRejected={() => onClose("reject")}
+            />
+          )}
         </>
       )}
       <dialog
@@ -332,18 +342,6 @@ export function OperationsDetail({
                 onChange={(event) => setValue(event.target.value)}
               />
               <small>{t.capacityHint}</small>
-            </label>
-          )}
-          {(action === "approve" || action === "reject") && (
-            <label>
-              {t.reason}
-              <textarea
-                maxLength={maxReasonLength}
-                disabled={busy}
-                required={action === "reject"}
-                value={value}
-                onChange={(event) => setValue(event.target.value)}
-              />
             </label>
           )}
           {error && (

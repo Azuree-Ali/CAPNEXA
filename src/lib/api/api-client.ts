@@ -3,6 +3,8 @@ export const connected =
   import.meta.env.VITE_AUTH_MODE === "live" ||
   (import.meta.env.PROD && import.meta.env.VITE_AUTH_MODE !== "preview");
 let expired = false;
+let passwordChanged = false;
+export const needsPasswordSignIn = () => passwordChanged;
 export const sessionExpired = () => expired;
 function expireSession() {
   setSession(null, true);
@@ -11,8 +13,14 @@ let session: AuthResponseDto | null = null;
 let expiry = 0;
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | undefined;
-export function setSession(next: AuthResponseDto | null, isExpired = false) {
+export function setSession(
+  next: AuthResponseDto | null,
+  isExpired = false,
+  reason?: "password-changed",
+) {
+  passwordChanged = reason === "password-changed" && next === null;
   expired = isExpired;
+  previewName = null;
   clearTimeout(timer);
   session = next;
   expiry = next ? Date.now() + next.expiresInSeconds * 1000 : 0;
@@ -61,6 +69,7 @@ export async function apiRequest<T>(
   validate: (value: unknown) => value is T,
   body?: unknown,
   signal?: AbortSignal,
+  expectedStatus?: number,
 ): Promise<T> {
   const origin = import.meta.env.VITE_API_BASE_URL?.trim();
   if (!connected || !origin) throw new Error("Live API access is not configured.");
@@ -96,6 +105,21 @@ export async function apiRequest<T>(
     if (response.status === 401 && active && active === session) expireSession();
     throw new ApiHttpError(response.status, responseMessage(data, response.status));
   }
-  if (!validate(data)) throw new Error("Unexpected API response. Verify the backend revision.");
+  if ((expectedStatus !== undefined && response.status !== expectedStatus) || !validate(data))
+    throw new Error("Unexpected API response. Verify the backend revision.");
   return data;
+}
+
+interface AccountName {
+  firstName: string;
+  lastName: string;
+}
+let previewName: AccountName | null = null;
+export const adminName = () => (connected ? currentUser() : previewName);
+export function updateAccountName(name: AccountName) {
+  if (connected) {
+    if (!session) return;
+    session.user = { ...session.user, ...name };
+  } else previewName = name;
+  listeners.forEach((notify) => notify());
 }

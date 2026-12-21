@@ -80,9 +80,15 @@ test("connected Admin and Supervisor see only available profile destinations", a
   const search = page.getByRole("combobox", { name: "Search workspace" });
   await search.fill("Office");
   await expect(page.getByRole("option", { name: "Office & Availability" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open preferences" })).toHaveCount(0);
   await search.fill("Atlas team");
-  await page.getByRole("option", { name: "Atlas team" }).click();
-  await expect(page.getByText("Alex Morgan")).toBeVisible();
+  await expect(page.getByRole("option", { name: "Atlas team" })).toHaveCount(0);
+  await page.evaluate(() => {
+    history.pushState(null, "", "/admin/teams/atlas");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(page.getByText("Alex Morgan")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Alex Morgan" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Open preferences" })).toHaveCount(0);
 

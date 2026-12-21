@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { CornerDownLeft, Search, X } from "lucide-react";
-import { workspaceRoutes } from "@/app/router/workspace-routes";
+import { searchableRoutes } from "@/app/router/workspace-routes";
 import { palette } from "./workspaceSearch.content";
 export function WorkspaceSearch() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -14,13 +14,13 @@ export function WorkspaceSearch() {
     function key(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        open();
+        if (!document.querySelector("dialog[open]")) open();
       }
     }
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, []);
-  const results = workspaceRoutes.filter(({ content }) =>
+  const results = searchableRoutes.filter(({ content }) =>
     (content.title + " " + content.description).toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (

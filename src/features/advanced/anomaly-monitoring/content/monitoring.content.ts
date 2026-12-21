@@ -51,9 +51,8 @@ export const monitoringContent: MonitoringContent = {
       severity: "Low",
       title: "Proposal role assignment check",
       state: "Review required",
-      description:
-        "Review the example capability matrix before assigning administrative proposal review.",
-      route: "/admin/settings/permissions",
+      description: "Check the recorded review actions in the audit log.",
+      route: "/admin/audit-logs",
     },
   ],
 };

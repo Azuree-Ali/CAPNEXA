@@ -1,3 +1,4 @@
+import { recordsChanged } from "./overviewChanges";
 import { connected } from "@/lib/api/api-client";
 import {
   applyPreviewChange,
@@ -19,17 +20,13 @@ import {
   supervisorDetails,
   setCapacity,
 } from "@/features/supervisors/api/supervisors.api";
-import {
-  listProposals,
-  proposalDetails,
-  reviewProposal,
-} from "@/features/proposals/api/proposals.api";
+import { listProposals, proposalDetails } from "@/features/proposals/api/proposals.api";
 import { listUnassigned, assignSupervisor } from "@/features/assignments/api/assignments.api";
 import { operations } from "../content/operations.content";
 import type {
   OperationDomain,
   OperationFilters,
-  Change,
+  RecordChange,
   Detail,
   Listing,
   Entry,
@@ -298,7 +295,8 @@ export async function loadDetail(
               : [],
           },
         ],
-        actions: s.status === "PendingReview" ? ["approve", "reject"] : [],
+        proposal: s,
+        actions: [],
       };
     }
     case "assignments":
@@ -306,7 +304,12 @@ export async function loadDetail(
   }
 }
 
-export async function applyChange(action: Change, id: string, value: string, signal: AbortSignal) {
+export async function applyChange(
+  action: RecordChange,
+  id: string,
+  value: string,
+  signal: AbortSignal,
+) {
   signal.throwIfAborted();
   if (!connected) return applyPreviewChange(action, id, value);
   switch (action) {
@@ -317,16 +320,15 @@ export async function applyChange(action: Change, id: string, value: string, sig
     case "capacity":
       // [BACKEND-API] Update workload. PUT /api/Admin/Supervisors/{supervisorId}/max-projects. UpdateSupervisorCapacityDto -> AdminSupervisorDetailDto.
       return setCapacity(Number(id), { maxProjects: Number(value) }, signal);
-    case "approve":
-    case "reject":
-      // [BACKEND-API] Record decision. PUT /api/Admin/ProjectProposals/{projectId}/review. ReviewProjectProposalDto -> AdminProposalDetailDto.
-      return reviewProposal(
+    case "assign": {
+      // [BACKEND-API] Allocate or reassign approved project. PUT /api/Admin/ProjectAssignments/{projectId}. AssignSupervisorDto -> AdminProjectAssignmentDto.
+      const assignment = await assignSupervisor(
         Number(id),
-        { decision: action === "approve" ? "Approved" : "Rejected", reason: value.trim() || null },
+        { supervisorId: Number(value) },
         signal,
       );
-    case "assign":
-      // [BACKEND-API] Allocate or reassign approved project. PUT /api/Admin/ProjectAssignments/{projectId}. AssignSupervisorDto -> AdminProjectAssignmentDto.
-      return assignSupervisor(Number(id), { supervisorId: Number(value) }, signal);
+      recordsChanged("projects", "supervisors", "assignments");
+      return assignment;
+    }
   }
 }

@@ -4,8 +4,14 @@ import type {
   AdminProposalListDto,
   AdminProposalQueryDto,
   ReviewProjectProposalDto,
+  ProposalComparisonPageDto,
+  ProposalComparisonQueryDto,
 } from "../types/proposals.types";
-import { isAdminProposalDetailDto, isAdminProposalListDto } from "../schemas/proposals.schema";
+import {
+  isAdminProposalDetailDto,
+  isAdminProposalListDto,
+  isProposalComparisonPageDto,
+} from "../schemas/proposals.schema";
 
 // [BACKEND-API] listProposals: GET /api/Admin/ProjectProposals. Request: request: AdminProposalQueryDto. Response: AdminProposalListDto.
 export function listProposals(
@@ -50,6 +56,26 @@ export function reviewProposal(
     "PUT",
     isAdminProposalDetailDto,
     request,
+    signal,
+  );
+}
+
+// [BACKEND-API] Search the institutional archive. GET /api/Admin/ProjectProposals/{projectId}/comparison-candidates.
+// Request: projectId and ProposalComparisonQueryDto. Response: ProposalComparisonPageDto replaces the demo archive.
+export function listComparisonCandidates(
+  projectId: number,
+  request: ProposalComparisonQueryDto,
+  signal: AbortSignal,
+): Promise<ProposalComparisonPageDto> {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(request)) {
+    if (value !== undefined && value !== "") query.set(key, String(value));
+  }
+  return apiRequest(
+    `/api/Admin/ProjectProposals/${projectId}/comparison-candidates?${query}`,
+    "GET",
+    isProposalComparisonPageDto,
+    undefined,
     signal,
   );
 }
