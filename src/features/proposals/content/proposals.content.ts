@@ -15,7 +15,7 @@ export const proposalsContent: ProposalsContent = {
   records: [
     {
       cells: ["Library Lens", "Lens", "Pending review"],
-      route: "/admin/proposals/review",
+      route: "/admin/proposals",
     },
   ],
   links: [],

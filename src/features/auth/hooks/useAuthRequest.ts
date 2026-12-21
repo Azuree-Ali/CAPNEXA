@@ -1,3 +1,4 @@
+import { authFieldsCopy } from "../content/authFields.content";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { PreviewResult } from "../types/auth.types";
 export function useAuthRequest<T>(
@@ -25,7 +26,7 @@ export function useAuthRequest<T>(
       if (active.current === attempt) setResult(response);
     } catch (cause) {
       if (active.current === attempt)
-        setError(cause instanceof Error ? cause.message : "An unexpected error occurred.");
+        setError(cause instanceof Error ? cause.message : authFieldsCopy.unexpectedError);
     } finally {
       if (active.current === attempt) {
         active.current = null;

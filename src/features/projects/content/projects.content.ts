@@ -1,43 +1,70 @@
-export interface ProjectDirectoryContent {
+import {
+  ArrowLeft,
+  RefreshCw,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  type LucideIcon,
+} from "lucide-react";
+import { operations } from "@/features/dashboard/content/operations.content";
+import { dashboardContent } from "@/features/dashboard/content/dashboard.content";
+export interface ProjectsContent {
   title: string;
+  overview: string;
+  refresh: string;
+  live: string;
+  preview: string;
+  page: string;
+  navigation: string;
+  icons: Record<"back" | "refresh" | "search" | "previous" | "next", LucideIcon>;
   description: string;
+  columns: string[];
   search: string;
-  stage: string;
-  allStages: string;
-  columns: readonly [string, string, string, string];
-  records: readonly ProjectDirectoryRecord[];
+  code: string;
+  submit: string;
+  reset: string;
+  empty: string;
+  loading: string;
+  error: string;
+  retry: string;
+  previous: string;
+  next: string;
+  lead: string;
+  member: string;
+  forbidden: string;
+  missing: string;
+  total: string;
 }
-interface ProjectDirectoryRecord {
-  id: string;
-  title: string;
-  team: string;
-  stage: string;
-  progress: number;
-  route?: string;
-}
-export const projectsContent: ProjectDirectoryContent = {
-  title: "Project management",
-  description: "Monitor capstone projects, their stages, and the teams responsible for delivery.",
-  search: "Find a project",
-  stage: "Project stage",
-  allStages: "All stages",
-  columns: ["Project", "Team", "Stage", "Progress"],
-  records: [
-    {
-      id: "CAP-026",
-      title: "Campus Atlas",
-      team: "Atlas",
-      stage: "Design",
-      progress: 60,
-      route: "/admin/projects/campus-atlas",
-    },
-    {
-      id: "CAP-031",
-      title: "Library Lens",
-      team: "Lens",
-      stage: "Proposal review",
-      progress: 20,
-      route: "/admin/proposals/review",
-    },
-  ],
+export const projectsContent: ProjectsContent = {
+  title: "Project directory",
+  overview: dashboardContent.title,
+  refresh: operations.text.refresh,
+  live: operations.text.live,
+  preview: operations.text.preview,
+  page: operations.text.page,
+  navigation: operations.text.recordsNavigation,
+  icons: {
+    back: ArrowLeft,
+    refresh: RefreshCw,
+    search: Search,
+    previous: ChevronLeft,
+    next: ChevronRight,
+  },
+  description: "Approved projects assigned to a supervisor.",
+  columns: ["Project", "Team", "Members", "Supervisor", "Reviewed"],
+  search: "Project title",
+  code: "Team code",
+  submit: "Search",
+  reset: "Clear",
+  empty: "No assigned projects match this view.",
+  loading: "Loading assigned projects…",
+  error: "Could not load assigned projects.",
+  retry: "Retry",
+  previous: "Previous",
+  next: "Next",
+  lead: "Team lead",
+  member: "Member",
+  forbidden: "You do not have permission to view assigned projects.",
+  missing: "—",
+  total: "Matching projects",
 };

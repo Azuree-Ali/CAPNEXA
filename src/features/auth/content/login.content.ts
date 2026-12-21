@@ -1,61 +1,133 @@
+import {
+  GraduationCap,
+  ArrowRight,
+  LockKeyhole,
+  Eye,
+  EyeOff,
+  ShieldUser,
+  LoaderCircle,
+  Landmark,
+  ClipboardCheck,
+  ShieldCheck,
+  UsersRound,
+  type LucideIcon,
+} from "lucide-react";
+import { adminProfileContent } from "@/features/settings/content/adminProfile.content";
+import { profileCopy } from "@/features/settings/content/profile.content";
+import type { PortalRole } from "@/config/navigation";
+
+export interface PreviewAccount {
+  role: PortalRole;
+  label: string;
+  email: string;
+  icon: LucideIcon;
+  destination: string;
+}
 export interface LoginContent {
-  administratorSupervisorAccess: string;
+  icons: Record<"access" | "lock" | "show" | "hide" | "submit" | "pending", LucideIcon>;
+  portalLabel: string;
+  passwordChanged: string;
   welcomeBack: string;
-  signInWithYourUniversityCredentialsToOversee: string;
-  openDemonstrationWorkspace: string;
-  separator: string;
-  rememberMe: string;
+  signInHint: string;
   forgotPassword: string;
   signingIn: string;
   signIn: string;
   aboutCAPNEXA: string;
-  yourCapstoneJourneyConnected: string;
-  manageCapstoneWorkFromProposalToEvaluation: string;
-  features: readonly {
-    icon: "hub" | "fact_check" | "verified_user";
-    title: string;
-    text: string;
-  }[];
-  legalLinks: readonly string[];
+  brandHeading: string;
+  brandIntro: string;
+  features: readonly { icon: LucideIcon; title: string; text: string }[];
   showPassword: string;
   hidePassword: string;
   password: string;
-  separator2: string;
+  passwordPlaceholder: string;
+  campus: string;
+  previewTitle: string;
+  previewHint: string;
+  previewAccounts: readonly PreviewAccount[];
+  previewMarker: string;
+  previewMismatch: string;
+  denied: string;
+  invalid: string;
+  unavailable: string;
+  success: string;
+  help: string;
+  previewHelp: string;
+  privacy: string;
+  skip: string;
+  support: string;
+  title: string;
 }
 export const loginCopy: LoginContent = {
-  administratorSupervisorAccess: "Administrator & Supervisor access",
+  icons: {
+    access: ShieldUser,
+    lock: LockKeyhole,
+    show: Eye,
+    hide: EyeOff,
+    submit: ArrowRight,
+    pending: LoaderCircle,
+  },
+  title: "Sign in",
+  skip: "Skip to content",
+  support: "Support links",
+  portalLabel: "University staff portal",
+  passwordChanged: "Password changed. Sign in again.",
   welcomeBack: "Welcome back",
-  signInWithYourUniversityCredentialsToOversee:
-    "Sign in with your university credentials to oversee capstone projects.",
-  openDemonstrationWorkspace: "Open demonstration workspace",
-  separator: "•",
-  rememberMe: "Remember me",
+  signInHint: "Sign in with your university email. Your account determines which workspace opens.",
   forgotPassword: "Forgot password?",
-  signingIn: "Signing in...",
+  signingIn: "Signing in…",
   signIn: "Sign In",
   aboutCAPNEXA: "About CAPNEXA",
-  yourCapstoneJourneyConnected: "Your Capstone Journey, Connected",
-  manageCapstoneWorkFromProposalToEvaluation: "Manage capstone work from proposal to evaluation.",
+  brandHeading: "Your Capstone Journey, Connected",
+  brandIntro: "One university portal for administrators and supervisors.",
   features: [
     {
-      icon: "hub",
-      title: "Centralized Management",
-      text: "Keep project work in one place.",
+      icon: ClipboardCheck,
+      title: "Project administration",
+      text: "Review proposals and assign supervisors to teams.",
     },
     {
-      icon: "fact_check",
-      title: "AI-Assisted Academic Integrity",
-      text: "AI assistance for academic integrity workflows.",
+      icon: UsersRound,
+      title: "Faculty supervision",
+      text: "Manage your faculty profile and research interests.",
     },
     {
-      icon: "verified_user",
-      title: "Secure Collaboration",
-      text: "Collaborate securely across the capstone journey.",
+      icon: ShieldCheck,
+      title: "Individual access",
+      text: "Use your own university account for your assigned role.",
     },
   ],
-  legalLinks: ["Privacy Policy", "Terms of Service", "Help & Support"],
   showPassword: "Show password",
   hidePassword: "Hide password",
   password: "Password",
-  separator2: "••••••••••••",
+  passwordPlaceholder: "Enter your password",
+  campus: "/branding/campus.svg",
+  previewTitle: "Preview accounts",
+  previewHint: "Choose a sample account, then select Sign In. Do not enter real credentials.",
+  previewAccounts: [
+    {
+      role: "Admin",
+      label: "Administrator",
+      email: adminProfileContent.seed.email ?? "",
+      icon: Landmark,
+      destination: "/admin/dashboard",
+    },
+    {
+      role: "Supervisor",
+      label: "Supervisor",
+      email: profileCopy.fixtures.Supervisor.email,
+      icon: GraduationCap,
+      destination: "/supervisor/profile",
+    },
+  ],
+  previewMarker: "Preview only",
+  previewMismatch: "Choose a preview account to fill both fields, then select Sign In.",
+  denied: "This portal requires an administrator or supervisor account.",
+  invalid: "Sign-in failed. Check your university email and password and try again.",
+  unavailable: "Sign-in is unavailable. Please try again later.",
+  success: "Signed in.",
+  help: "Use the university email registered to your staff account. If you cannot sign in or your role is incorrect, contact your university IT team.",
+  previewHelp:
+    "Select Administrator or Supervisor to fill the sample fields, then select Sign In. To switch accounts, sign out first.",
+  privacy:
+    "Use your own account and sign out on shared devices. Never share a password or send it to support.",
 };

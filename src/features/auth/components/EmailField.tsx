@@ -1,5 +1,4 @@
 import { authFieldsCopy as copy } from "@/features/auth/content/authFields.content";
-import { StitchIcon } from "./StitchIcon";
 interface Props {
   value: string;
   onChange: (value: string) => void;
@@ -12,15 +11,18 @@ export function EmailField({ value, onChange, error, disabled, id = "university-
     <div className="form-field">
       <label htmlFor={id}>{copy.universityEmail}</label>
       <div className={`input-wrap ${error ? "invalid" : ""}`}>
-        <StitchIcon name="alternate_email" size={18} />
+        <copy.emailIcon aria-hidden="true" size={18} />
         <input
           id={id}
           name="email"
           type="email"
           autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          dir="ltr"
           inputMode="email"
           required
-          placeholder={copy.eGJMorrisonInstitutionEdu}
+          placeholder={copy.emailPlaceholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}

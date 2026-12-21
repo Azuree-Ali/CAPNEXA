@@ -2,8 +2,6 @@ import { loginCopy as copy } from "@/features/auth/content/login.content";
 import { connected } from "@/lib/api/api-client";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { LoaderCircle } from "lucide-react";
-import { StitchIcon } from "./StitchIcon";
 import { EmailField } from "./EmailField";
 import { PasswordField } from "./PasswordField";
 import { FormFeedback } from "./FormFeedback";
@@ -11,7 +9,7 @@ import { useLogin } from "../hooks/useLogin";
 import { validateLogin } from "../schemas/login.schema";
 import type { FieldErrors, LoginValues } from "../types/auth.types";
 export function LoginForm() {
-  const [values, setValues] = useState<LoginValues>({ email: "", password: "", rememberMe: false });
+  const [values, setValues] = useState<LoginValues>({ email: "", password: "" });
   const [errors, setErrors] = useState<FieldErrors>({});
   const { submit, pending, error, result, clearFeedback } = useLogin();
   function update<K extends keyof LoginValues>(key: K, value: LoginValues[K]) {
@@ -33,6 +31,32 @@ export function LoginForm() {
   }
   return (
     <form onSubmit={handleSubmit} noValidate aria-busy={pending} className="auth-form">
+      {!connected && (
+        <fieldset className="staff-accounts" disabled={pending}>
+          <legend>{copy.previewTitle}</legend>
+          <p>{copy.previewHint}</p>
+          <div>
+            {copy.previewAccounts.map(({ role, label, email, icon: Icon }) => (
+              <button
+                type="button"
+                key={role}
+                aria-pressed={values.email === email && values.password === copy.previewMarker}
+                onClick={() => {
+                  setValues({ email, password: copy.previewMarker });
+                  setErrors({});
+                  clearFeedback();
+                }}
+              >
+                <Icon size={19} aria-hidden="true" />
+                <span>
+                  {label}
+                  <small dir="ltr">{email}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <EmailField
         value={values.email}
         onChange={(v) => update("email", v)}
@@ -46,30 +70,19 @@ export function LoginForm() {
         disabled={pending}
       />
       <div className="form-options">
-        {!connected && (
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={values.rememberMe}
-              onChange={(e) => update("rememberMe", e.target.checked)}
-              disabled={pending}
-            />
-            {copy.rememberMe}
-          </label>
-        )}
         <Link to="/forgot-password">{copy.forgotPassword}</Link>
       </div>
       <FormFeedback error={error} message={result?.message} />
       <button type="submit" className="primary-button" disabled={pending}>
         {pending ? (
           <>
-            <LoaderCircle size={18} className="spin" />
+            <copy.icons.pending aria-hidden="true" size={18} className="spin" />
             {copy.signingIn}
           </>
         ) : (
           <>
             {copy.signIn}
-            <StitchIcon name="arrow_forward" size={18} />
+            <copy.icons.submit aria-hidden="true" size={18} />
           </>
         )}
       </button>

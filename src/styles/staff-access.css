@@ -1,0 +1,307 @@
+.auth-layout .login-container {
+  max-width: 1192px;
+  padding-block: clamp(18px, 4vh, 40px);
+}
+.auth-layout .login-card {
+  min-height: 0;
+  grid-template-columns: 1fr 1fr;
+  background: var(--capnexa-surface);
+  border: 1px solid var(--capnexa-border);
+  box-shadow: 0 14px 46px rgb(23 37 84 / 9%);
+}
+.auth-layout .brand-panel {
+  padding: clamp(28px, 3.3vw, 50px);
+  padding-block-end: 108px;
+  background: var(--capnexa-brand-900)
+    linear-gradient(140deg, rgb(29 78 216 / 36%), transparent 62%);
+  display: grid;
+  align-items: center;
+}
+.staff-campus {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  opacity: 0.25;
+  pointer-events: none;
+}
+.auth-layout .brand-panel h1 {
+  font-size: clamp(29px, 2.6vw, 39px);
+  line-height: 1.16;
+  max-width: 20ch;
+}
+.auth-layout .brand-intro {
+  color: var(--capnexa-brand-100);
+  font-size: 15px;
+  margin: 12px 0 24px;
+}
+.auth-layout .feature-list {
+  gap: 0;
+}
+.auth-layout .feature-card {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 14px 0;
+  border: 0;
+  transform: none;
+  backdrop-filter: none;
+}
+.auth-layout .feature-card + .feature-card {
+  border-block-start: 1px solid rgb(255 255 255 / 14%);
+}
+.auth-layout .feature-card p {
+  color: var(--capnexa-brand-100);
+  font-size: 13px;
+}
+.auth-layout .feature-card h2 {
+  font-size: 15px;
+  color: var(--capnexa-surface);
+}
+.auth-layout .feature-icon {
+  color: var(--capnexa-accent);
+  background: rgb(137 245 231 / 10%);
+  box-shadow: none;
+}
+.auth-layout .login-form-panel {
+  padding: clamp(26px, 3.35vw, 48px);
+}
+.auth-layout .login-form-content {
+  padding: 0;
+  max-width: 470px;
+}
+.auth-layout .access-pill {
+  color: var(--capnexa-brand-700);
+  background: var(--capnexa-brand-50);
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+.auth-layout .login-form-content h2,
+.auth-layout .recovery-heading h1 {
+  color: var(--capnexa-brand-900);
+  font-size: 30px;
+  line-height: 1.18;
+}
+.auth-layout .form-intro {
+  margin-block-end: 0;
+}
+.auth-layout .auth-form {
+  gap: 16px;
+  margin-top: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.auth-layout .form-options {
+  justify-content: flex-end;
+  margin-block: -13px;
+  font-size: 13px;
+}
+.auth-layout .form-options a,
+.auth-layout .back-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--capnexa-brand-700);
+}
+.auth-layout .form-field label {
+  font-size: 13px;
+  color: var(--capnexa-heading);
+}
+.auth-layout .input-wrap {
+  border: 1px solid var(--capnexa-muted);
+  background: var(--capnexa-surface);
+  height: 50px;
+  border-radius: var(--capnexa-control-radius);
+  color: var(--capnexa-body);
+}
+.auth-layout .input-wrap.invalid {
+  border-color: var(--capnexa-danger);
+}
+.auth-layout .input-wrap:focus-within {
+  border-color: var(--capnexa-brand-600);
+  box-shadow: 0 0 0 3px var(--capnexa-brand-100);
+}
+.auth-layout .primary-button {
+  border-radius: var(--capnexa-control-radius);
+  height: 48px;
+  background: var(--capnexa-brand-900);
+}
+.auth-layout .primary-button:hover:enabled {
+  background: var(--capnexa-brand-700);
+}
+.staff-accounts {
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.staff-accounts legend {
+  padding: 0;
+  font-size: 13px;
+  color: var(--capnexa-brand-900);
+  font-weight: 700;
+}
+.staff-accounts p {
+  font-size: 13px;
+  color: var(--capnexa-body);
+  line-height: 1.5;
+  margin: 4px 0 10px;
+}
+.staff-accounts > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.staff-accounts button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 60px;
+  padding: 10px;
+  text-align: start;
+  color: var(--capnexa-brand-900);
+  background: var(--capnexa-canvas);
+  border: 1px solid var(--capnexa-border);
+  border-radius: var(--capnexa-control-radius);
+  font-size: 13px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.staff-accounts svg {
+  flex: none;
+  color: var(--capnexa-brand-700);
+}
+.staff-accounts small {
+  display: block;
+  color: var(--capnexa-body);
+  font-size: 11px;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.staff-accounts button:hover,
+.staff-accounts button[aria-pressed="true"] {
+  background: var(--capnexa-brand-50);
+  border-color: var(--capnexa-brand-600);
+}
+.staff-accounts button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--capnexa-brand-600);
+}
+.auth-layout .recovery-container {
+  padding-block: 26px;
+  background: var(--capnexa-canvas);
+}
+.auth-layout .recovery-card {
+  max-width: 480px;
+  box-shadow: 0 12px 38px rgb(23 37 84 / 9%);
+  border: 1px solid var(--capnexa-border);
+  border-top: 4px solid var(--capnexa-brand-700);
+}
+.auth-layout .recovery-notice {
+  color: var(--capnexa-brand-900);
+  background: var(--capnexa-brand-50);
+  border-color: var(--capnexa-brand-100);
+}
+.auth-layout .back-link {
+  margin-top: 14px;
+  font-size: 13px;
+}
+.auth-layout :is(button, a):focus-visible {
+  outline: 3px solid var(--capnexa-brand-600);
+  outline-offset: 3px;
+}
+.auth-layout .text-button {
+  min-height: 44px;
+  min-width: 44px;
+}
+@media (min-width: 901px) and (max-width: 1070px), (max-width: 470px) {
+  .staff-accounts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .staff-accounts button {
+    min-block-size: 48px;
+    padding: 9px 12px;
+  }
+  .staff-accounts button span {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    justify-content: space-between;
+  }
+  .staff-accounts small {
+    margin: 0;
+  }
+}
+@media (max-width: 900px) {
+  .auth-layout .login-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .auth-layout .login-container {
+    max-width: 600px;
+    padding-block: 16px;
+  }
+  .auth-layout .brand-panel {
+    padding: 22px 24px;
+  }
+  .auth-layout .brand-panel :is(.capnexa-brand, .feature-list, .brand-intro) {
+    display: none;
+  }
+  .auth-layout .brand-panel h1 {
+    font-size: 24px;
+    line-height: 1.2;
+    max-width: 18ch;
+    margin: 0;
+  }
+  .staff-campus {
+    width: 58%;
+    inset-inline-end: -5%;
+    opacity: 0.19;
+  }
+  .auth-layout .login-form-panel {
+    padding: 22px;
+  }
+  .auth-layout .login-form-content h2,
+  .auth-layout .recovery-heading h1 {
+    font-size: 25px;
+  }
+  .auth-layout .auth-form {
+    gap: 14px;
+    margin-top: 14px;
+  }
+  .auth-layout .access-pill {
+    margin-bottom: 8px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .staff-accounts button {
+    transition:
+      background-color var(--capnexa-motion-fast),
+      border-color var(--capnexa-motion-fast);
+  }
+  .staff-campus {
+    animation: staff-arrival 480ms var(--capnexa-motion-ease);
+  }
+}
+@keyframes staff-arrival {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-layout .feature-card {
+    animation: none;
+  }
+}
+@media (min-width: 901px) {
+  .staff-campus {
+    width: 100%;
+    max-height: 115px;
+    object-fit: contain;
+    object-position: bottom center;
+  }
+}
+.auth-layout .site-header button:focus-visible,
+.auth-layout .site-footer button:focus-visible {
+  outline-color: var(--capnexa-brand-600);
+}

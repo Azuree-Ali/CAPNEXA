@@ -9,7 +9,7 @@ export const supervisorsOliviaBennettContent: SupervisorsOliviaBennettContent = 
   records: [
     {
       cells: ["Campus Atlas", "Atlas", "In progress"],
-      route: "/admin/projects/campus-atlas",
+      route: "/admin/projects/1",
     },
   ],
   links: [],

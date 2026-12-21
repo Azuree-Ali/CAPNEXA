@@ -1,10 +1,7 @@
+import { useOverview } from "../hooks/overview";
 import { Link } from "react-router-dom";
 import { useId, type CSSProperties, type ReactNode } from "react";
-import {
-  dashboardContent as copy,
-  type DashboardProposal,
-  type DashboardSupervisor,
-} from "../content/dashboard.content";
+import { dashboardContent as copy } from "../content/dashboard.content";
 
 const dateFormatter = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 export function DashboardDate({ value }: { value: string | null }) {
@@ -44,146 +41,123 @@ export function DashboardPanel({
   );
 }
 
-export function LifecycleChart({ total }: { total: number }) {
+export function AllocationList() {
+  const result = useOverview().supervisors;
+  if (!result || result === "failed" || !result.faculty) return null;
+  const rows = result.faculty
+    .filter((s) => s.isActive)
+    .sort((a, b) => b.availableCapacity - a.availableCapacity);
+  const capacity = rows.reduce((sum, row) => sum + row.maxProjects, 0);
+  const assigned = rows.reduce((sum, row) => sum + row.assignedProjectsCount, 0);
+  const available = rows.reduce((sum, row) => sum + row.availableCapacity, 0);
+  const complete = result.faculty.length === result.totalCount;
   return (
-    <>
-      <div className="dashboard-distribution" aria-hidden="true">
-        {copy.demo.stages.map((stage, index) => (
-          <span
-            key={stage.label}
-            data-series={index}
-            style={{ flexGrow: stage.count }}
-            hidden={!stage.count}
-          />
-        ))}
-      </div>
-      <ul className="dashboard-stage-list">
-        {copy.demo.stages.map((stage, index) => (
-          <li key={stage.label}>
-            <span data-series={index} className="dashboard-dot" aria-hidden="true" />
-            <span>{stage.label}</span>
-            <strong>{stage.count}</strong>
-            <span>{Math.round((stage.count * 100) / (total || 1))}%</span>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-export function HealthChart() {
-  const [onTrack, attention, overdue] = copy.demo.health;
-  const total = onTrack + attention + overdue;
-  const size = total || 1;
-  const style = {
-    "--on-track-end": `${(onTrack / size) * 100}%`,
-    "--attention-end": `${((onTrack + attention) / size) * 100}%`,
-  } as CSSProperties;
-  return (
-    <>
-      <div className="dashboard-donut" style={style} data-empty={total === 0}>
-        <div>
-          <strong>{total}</strong>
-          <span>{copy.health.total}</span>
-        </div>
-      </div>
-      <ul className="dashboard-health-list">
-        {copy.health.labels.map((label, index) => (
-          <li key={label}>
-            <span className="dashboard-dot" data-health={index} aria-hidden="true" />
-            {label}
-            <strong>{copy.demo.health[index]}</strong>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-export function ApprovalsTable({ rows }: { rows: readonly DashboardProposal[] }) {
-  const captionId = useId();
-  if (!rows.length)
-    return (
-      <p className="dashboard-panel-message" role="status">
-        {copy.approvals.empty}
-      </p>
-    );
-  return (
-    <div className="dashboard-table-scroll" tabIndex={0} role="region" aria-labelledby={captionId}>
-      <table>
-        <caption className="academic-sr-only" id={captionId}>
-          {copy.approvals.title}
-        </caption>
-        <thead>
-          <tr>
-            {copy.approvals.columns.map((label) => (
-              <th key={label} scope="col">
-                {label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.id}>
-              <th scope="row">
-                {row.title}
-                <small>{row.id}</small>
-              </th>
-              <td>
-                {row.team}
-                <small>{row.leader ?? copy.missingField}</small>
-              </td>
-              <td>{row.department ?? copy.missingField}</td>
-              <td>
-                <DashboardDate value={row.submitted} />
-              </td>
-              <td>
-                <Link to={row.route}>
-                  {copy.approvals.review}
-                  <span className="academic-sr-only">{` · ${row.title}`}</span>
-                </Link>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-export function AllocationList({ rows }: { rows: readonly DashboardSupervisor[] }) {
-  if (!rows.length)
-    return (
-      <p className="dashboard-panel-message" role="status">
-        {copy.allocation.empty}
-      </p>
-    );
-  return (
-    <ul className="dashboard-allocation-list">
-      {rows.map((row) => (
-        <li key={row.id}>
-          <div className="dashboard-allocation-row">
-            <div>
-              <strong>{row.name}</strong>
-              <small>{row.area ?? copy.missingField}</small>
-            </div>
-            <div>
-              <strong>
-                {row.assigned} / {row.capacity}
-              </strong>
-              <small>
-                {row.available} {copy.allocation.available}
-              </small>
-            </div>
+    <DashboardPanel
+      {...copy.allocation}
+      description={
+        complete
+          ? copy.allocation.description
+          : copy.allocation.description +
+            " · " +
+            copy.partial(result.faculty.length, result.totalCount)
+      }
+      link={{ route: copy.allocation.route, label: copy.allocation.link }}
+    >
+      {!rows.length ? (
+        <p role="status">{copy.allocation.empty}</p>
+      ) : (
+        <>
+          <div className="slot-summary">
+            <span
+              aria-hidden="true"
+              style={
+                { "--filled": (capacity ? (assigned / capacity) * 100 : 0) + "%" } as CSSProperties
+              }
+            />
+            {copy.slots(assigned, capacity, available)}
           </div>
-          <progress
-            max={Math.max(row.capacity, 1)}
-            value={row.assigned}
-            aria-label={`${copy.allocation.assigned} · ${row.name}`}
-          />
-        </li>
-      ))}
-    </ul>
+          <ul className="faculty-rows">
+            {rows.map((row) => {
+              const name =
+                [row.firstName, row.lastName].join(" ").trim() ||
+                row.email ||
+                String(row.supervisorId);
+              return (
+                <li key={row.supervisorId}>
+                  <Link to={copy.allocation.route + "?detail=" + row.supervisorId}>
+                    <span className="faculty-initials" aria-hidden="true">
+                      {row.firstName.slice(0, 1)}
+                      {row.lastName.slice(0, 1)}
+                    </span>
+                    <span>
+                      <strong>{name}</strong>
+                      <small>{row.department}</small>
+                    </span>
+                    <span className="faculty-load" data-free={row.availableCapacity > 0}>
+                      <strong>
+                        <span className="academic-sr-only">{copy.allocation.assigned}</span>
+                        {row.assignedProjectsCount} / {row.maxProjects}
+                      </strong>
+                      <small>
+                        {row.availableCapacity} {copy.allocation.available}
+                      </small>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </DashboardPanel>
+  );
+}
+export function QueueList({ queue }: { queue: "proposals" | "assignments" }) {
+  const result = useOverview()[queue];
+  if (!result || result === "failed") return null;
+  const config = queue === "proposals" ? copy.approvals : copy.awaiting;
+  const items =
+    queue === "proposals"
+      ? result.pending?.map((row) => ({ ...row, date: row.submittedAt }))
+      : result.awaiting?.map((row) => ({ ...row, date: row.reviewedAt }));
+  if (!items) return null;
+  const rows = items.slice(0, 5);
+  return (
+    <DashboardPanel
+      {...config}
+      description={
+        result.totalCount > rows.length
+          ? copy.partial(rows.length, result.totalCount)
+          : config.description
+      }
+    >
+      {!rows.length ? (
+        <p role="status">{config.empty}</p>
+      ) : (
+        <ul className="review-rows">
+          {rows.map((row) => (
+            <li key={row.projectId}>
+              <Link
+                to={
+                  copy.work.queues[queue].route +
+                  (queue === "proposals"
+                    ? "?detail=" + row.projectId
+                    : "?search=" + encodeURIComponent(row.title))
+                }
+              >
+                <span>
+                  <strong>{row.title}</strong>
+                  <small>
+                    {row.team.name} · {row.team.teamCode}
+                  </small>
+                </span>
+                <DashboardDate value={row.date} />
+                <copy.icons.external size={16} aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </DashboardPanel>
   );
 }

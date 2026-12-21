@@ -7,6 +7,8 @@ import type {
   AdminProposalReviewDto,
   AdminProposalTeamDto,
   AdminProposalTeamSummaryDto,
+  ProposalComparisonItemDto,
+  ProposalComparisonPageDto,
 } from "../types/proposals.types";
 export function isAdminProposalListDto(value: unknown): value is AdminProposalListDto {
   return (
@@ -100,5 +102,41 @@ export function isAdminProposalReviewDto(value: unknown): value is AdminProposal
     (value.reviewedByUserId === null || typeof value.reviewedByUserId === "string") &&
     (value.reviewedByName === null || typeof value.reviewedByName === "string") &&
     (value.reviewedAt === null || typeof value.reviewedAt === "string")
+  );
+}
+
+function integerAtLeast(value: unknown, minimum: number): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= minimum;
+}
+
+function isComparisonItem(value: unknown): value is ProposalComparisonItemDto {
+  return (
+    isObject(value) &&
+    integerAtLeast(value.projectId, 1) &&
+    typeof value.title === "string" &&
+    (value.description === null || typeof value.description === "string") &&
+    typeof value.academicYear === "string" &&
+    /^\d{4}-\d{4}$/.test(value.academicYear) &&
+    (value.status === "Approved" || value.status === "PendingReview")
+  );
+}
+
+export function isProposalComparisonPageDto(value: unknown): value is ProposalComparisonPageDto {
+  if (!isObject(value) || !integerAtLeast(value.currentAcademicYearStart, 1003)) return false;
+  const current = value.currentAcademicYearStart;
+  return (
+    current <= 9998 &&
+    integerAtLeast(value.page, 1) &&
+    integerAtLeast(value.pageSize, 1) &&
+    value.pageSize <= 100 &&
+    integerAtLeast(value.totalCount, 0) &&
+    value.totalPages === Math.ceil(value.totalCount / value.pageSize) &&
+    Array.isArray(value.items) &&
+    value.items.length <= value.pageSize &&
+    value.items.every(isComparisonItem) &&
+    Array.isArray(value.historicalYearStarts) &&
+    value.historicalYearStarts.every(
+      (year: unknown) => integerAtLeast(year, current - 3) && year < current,
+    )
   );
 }

@@ -1,0 +1,314 @@
+.admin-dashboard {
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+}
+.admin-dashboard .dashboard-heading {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--capnexa-brand-900)
+    linear-gradient(110deg, transparent 42%, rgb(29 78 216 / 45%));
+  color: var(--capnexa-surface);
+  border: 0;
+  align-items: center;
+  padding: clamp(18px, 2vw, 28px);
+}
+.campus-illustration {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: 0;
+  width: 46%;
+  opacity: 0.24;
+  z-index: -1;
+  pointer-events: none;
+}
+.admin-dashboard .dashboard-heading h1 {
+  color: inherit;
+  font-size: clamp(26px, 3vw, 36px);
+}
+.admin-dashboard .dashboard-heading p {
+  color: var(--capnexa-brand-100);
+  font-size: 14px;
+}
+.admin-dashboard .dashboard-context {
+  color: var(--capnexa-accent);
+  gap: 8px;
+}
+.admin-dashboard .dashboard-mode {
+  background: var(--capnexa-brand-50);
+  color: var(--capnexa-brand-900);
+}
+.overview-actions {
+  display: flex;
+  gap: 8px;
+}
+.overview-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: 13px;
+  border: 0;
+  background: var(--capnexa-surface);
+  border-radius: var(--capnexa-control-radius);
+  font-weight: 650;
+  font-size: 13px;
+  color: var(--capnexa-brand-900);
+}
+.overview-actions button:hover {
+  background: var(--capnexa-brand-100);
+}
+.admin-dashboard :is(a, button):focus-visible {
+  outline: 3px solid var(--capnexa-brand-600);
+  outline-offset: 2px;
+}
+.admin-dashboard .overview-actions button:focus-visible {
+  outline-color: var(--capnexa-accent);
+}
+.dashboard-snapshot header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.admin-dashboard .dashboard-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.admin-dashboard .dashboard-metrics li {
+  display: flex;
+  flex-direction: column;
+}
+.admin-dashboard .dashboard-metrics a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  height: auto;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.admin-dashboard .dashboard-metrics strong {
+  margin-inline-start: auto;
+  color: var(--capnexa-brand-900);
+}
+.metric-body {
+  font-size: 15px;
+}
+.metric-body small {
+  margin-top: 3px;
+}
+.admin-dashboard .dashboard-metric-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--tone, var(--capnexa-brand-700));
+  background: color-mix(in srgb, currentColor 9%, var(--capnexa-surface));
+  box-shadow: none;
+}
+[data-metric="supervisors"] {
+  --tone: var(--capnexa-data-indigo);
+}
+[data-metric="projects"] {
+  --tone: var(--capnexa-data-teal);
+}
+.admin-dashboard .dashboard-metrics a::after {
+  background: var(--tone, var(--capnexa-brand-600));
+}
+.admin-dashboard .dashboard-priority {
+  gap: 8px;
+}
+.admin-dashboard .dashboard-priority-link {
+  margin-top: 4px;
+}
+.overview-lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: var(--dashboard-gap);
+  align-items: start;
+}
+.overview-lists section:only-child {
+  grid-column: 1/-1;
+}
+.overview-lists ul {
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+.overview-lists li + li {
+  border-block-start: 1px solid var(--capnexa-border);
+}
+.overview-lists li a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 4px;
+  min-height: 54px;
+  text-decoration: none;
+  color: var(--capnexa-heading);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.overview-lists li a:hover {
+  background: var(--capnexa-brand-50);
+  color: var(--capnexa-brand-700);
+}
+.overview-lists small,
+.overview-lists time {
+  display: block;
+  font-size: 12px;
+  color: var(--capnexa-body);
+  margin-top: 3px;
+}
+.overview-lists time,
+.faculty-load {
+  margin-inline-start: auto;
+  flex: none;
+  text-align: end;
+}
+.review-rows svg {
+  flex: none;
+  color: var(--capnexa-brand-700);
+}
+.faculty-load[data-free="true"] small {
+  color: var(--capnexa-data-teal);
+  font-weight: 600;
+}
+.faculty-initials {
+  border-radius: 50%;
+  width: 36px;
+  flex: none;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--capnexa-brand-700);
+  background: var(--capnexa-brand-50);
+}
+.slot-summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: var(--capnexa-control-radius);
+  background: var(--capnexa-canvas);
+  font-weight: 650;
+  color: var(--capnexa-brand-900);
+  font-size: 13px;
+}
+.slot-summary span {
+  width: 42px;
+  flex: none;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(var(--capnexa-brand-600) var(--filled), var(--capnexa-data-teal) 0);
+  mask: radial-gradient(closest-side, transparent 66%, black 70%);
+}
+@container (max-width:900px) {
+  .admin-dashboard .dashboard-metrics a {
+    gap: 8px;
+  }
+  .metric-body {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .admin-dashboard .dashboard-heading p {
+    max-width: 42ch;
+  }
+  .admin-dashboard .dashboard-heading {
+    gap: 14px;
+  }
+}
+@container (max-width:740px) {
+  .overview-lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-priorities {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-dashboard .dashboard-metrics,
+  .dashboard-priorities {
+    gap: 10px;
+  }
+  .campus-illustration {
+    opacity: 0.14;
+  }
+}
+@container (max-width:540px) {
+  .admin-dashboard .dashboard-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .metric-body {
+    order: 0;
+    flex-basis: auto;
+  }
+  .admin-dashboard .dashboard-metrics strong {
+    font-size: 25px;
+  }
+  .admin-dashboard .dashboard-context {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .campus-illustration {
+    width: 73%;
+  }
+  .overview-lists li a {
+    gap: 8px;
+    font-size: 13px;
+  }
+  .review-rows li a {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 1px;
+  }
+  .review-rows time {
+    margin-inline-start: 0;
+    text-align: start;
+  }
+  .review-rows svg {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .campus-illustration {
+    animation: campus-enter 520ms var(--capnexa-motion-ease);
+  }
+  .overview-actions svg,
+  .dashboard-priority-link svg,
+  .portal-nav-icon svg {
+    transition: transform var(--capnexa-motion-enter) var(--capnexa-motion-ease);
+  }
+  .overview-actions button:first-child:hover svg {
+    transform: rotate(45deg);
+  }
+  .portal-nav-item:hover .portal-nav-icon svg {
+    transform: translateY(-2px);
+  }
+  .dashboard-priority-link:hover svg {
+    transform: translateX(3px);
+  }
+}
+@keyframes campus-enter {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+}
+.overview-queues {
+  display: grid;
+  gap: var(--dashboard-gap);
+  min-width: 0;
+}
+.overview-queues:empty {
+  display: none;
+}
+.overview-queues:only-child,
+.overview-lists > section:has(+ .overview-queues:empty) {
+  grid-column: 1/-1;
+}
+.admin-dashboard .dashboard-metrics a {
+  block-size: auto;
+}

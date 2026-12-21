@@ -1,0 +1,240 @@
+.proposal-review-panel {
+  color: var(--capnexa-body);
+}
+.proposal-review-intro,
+.proposal-review-results,
+.proposal-review-decision,
+.proposal-comparisons {
+  padding: 1rem clamp(1rem, 2vw, 1.5rem);
+}
+.proposal-review-intro {
+  border-block-end: 1px solid var(--capnexa-border);
+}
+.proposal-review-intro h2,
+.proposal-comparison-item h3 {
+  margin: 0;
+  color: var(--capnexa-heading);
+}
+.proposal-review-intro p,
+.proposal-review-intro small {
+  margin: 0.4rem 0 0;
+}
+.proposal-review-intro small {
+  display: block;
+}
+.proposal-review-panel .proposal-archive-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) auto repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+}
+.proposal-review-panel .proposal-archive-form label {
+  display: grid;
+  gap: 0.35rem;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  font-weight: 600;
+}
+.proposal-review-panel .proposal-archive-form :is(input, select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding-inline: 0.65rem;
+  border: 1px solid var(--capnexa-border);
+  border-radius: var(--capnexa-control-radius);
+  background: var(--capnexa-surface);
+  color: var(--capnexa-heading);
+  font: inherit;
+  font-weight: 400;
+}
+.proposal-review-panel :is(input, select, button, textarea) {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+.proposal-review-panel :is(input, select, button, textarea):focus-visible {
+  outline: 2px solid var(--capnexa-brand-600);
+  outline-offset: 2px;
+}
+.proposal-review-panel button[aria-pressed="true"] {
+  border-color: var(--capnexa-brand-700);
+  color: var(--capnexa-brand-900);
+  background: var(--capnexa-brand-100);
+}
+.proposal-archive-notice {
+  padding: 0.65rem 0.85rem;
+  border-inline-start: 3px solid var(--capnexa-brand-600);
+  background: var(--capnexa-brand-50);
+}
+.proposal-archive-notice p,
+.proposal-review-results > p {
+  margin-block: 0.4rem;
+}
+.proposal-archive-error p {
+  color: var(--capnexa-danger);
+}
+.proposal-archive-results,
+.proposal-comparisons {
+  list-style: none;
+  margin: 0;
+}
+.proposal-archive-results {
+  padding: 0;
+}
+.proposal-archive-results li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 0.65rem;
+}
+.proposal-archive-results li + li {
+  border-block-start: 1px solid var(--capnexa-border);
+}
+.proposal-archive-results strong,
+.proposal-archive-results small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.proposal-archive-results strong {
+  color: var(--capnexa-heading);
+}
+.proposal-comparisons {
+  display: grid;
+  gap: 0.85rem;
+}
+.proposal-comparisons li {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.85rem;
+}
+.proposal-comparisons li {
+  padding: 0.75rem;
+  border: 1px solid var(--capnexa-border);
+  border-radius: var(--capnexa-control-radius);
+}
+.proposal-comparison-item {
+  padding: 0.6rem;
+  overflow-wrap: anywhere;
+  background: var(--capnexa-muted-surface);
+  border-radius: var(--capnexa-control-radius);
+}
+.proposal-comparison-item p {
+  white-space: pre-wrap;
+}
+.proposal-review-decision {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.proposal-review-decision .operation-actions {
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+}
+.proposal-decision-references {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.proposal-decision-references strong {
+  color: var(--capnexa-heading);
+}
+.proposal-review-panel .proposal-archive-form label:focus-within {
+  box-shadow: none;
+}
+.proposal-review-panel .proposal-archive-form :is(input, select):focus-visible {
+  border-color: var(--capnexa-brand-600);
+  outline: 2px solid var(--capnexa-brand-600);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.proposal-decision-dialog .proposal-modal-summary {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.75rem 0.9rem;
+  border-inline-start: 3px solid var(--capnexa-brand-600);
+  background: var(--capnexa-muted-surface);
+  color: var(--capnexa-body);
+  overflow-wrap: anywhere;
+}
+.proposal-decision-dialog .proposal-modal-summary strong {
+  color: var(--capnexa-heading);
+}
+.proposal-decision-dialog .operation-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.proposal-decision-dialog .operation-actions button,
+.proposal-decision-dialog .dialog-close {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .proposal-decision-dialog[open] .proposal-modal-summary {
+    animation: proposal-summary-enter var(--capnexa-motion-enter) var(--capnexa-motion-ease) both;
+  }
+  @keyframes proposal-summary-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}
+.proposal-review-panel .operation-pagination {
+  padding-inline: 0;
+}
+@media (max-width: 1000px) {
+  .proposal-review-panel .proposal-archive-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .proposal-comparisons li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .proposal-review-panel .proposal-archive-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.proposal-review-intro h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.proposal-review-intro h2 svg {
+  flex: none;
+  color: var(--capnexa-brand-700);
+}
+
+.academic-workspace .info-dialog.proposal-decision-dialog {
+  max-inline-size: 34rem;
+  inline-size: calc(100% - 2rem);
+}
+.academic-workspace .proposal-decision-dialog form,
+.academic-workspace .proposal-decision-dialog label {
+  grid-template-columns: minmax(0, 1fr);
+}
+.proposal-decision-dialog :is(select, textarea) {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.proposal-decision-dialog .proposal-modal-summary p {
+  margin: 0;
+  line-height: 1.45;
+}
+.proposal-selected-reason {
+  display: none;
+}
+@media (max-width: 580px) {
+  .proposal-selected-reason {
+    display: block;
+    color: var(--capnexa-body);
+    overflow-wrap: anywhere;
+  }
+}

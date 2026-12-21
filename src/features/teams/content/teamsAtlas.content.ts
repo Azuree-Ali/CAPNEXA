@@ -28,5 +28,5 @@ export const atlasTeamContext: TeamContextContent = {
     { label: "Supervisor", value: "Dr. Olivia Bennett" },
     { label: "Team code", value: "ATLAS-026" },
   ],
-  parent: { label: "Campus Atlas", route: "/admin/projects/campus-atlas?view=team" },
+  parent: { label: "Campus Atlas", route: "/admin/projects/1" },
 };

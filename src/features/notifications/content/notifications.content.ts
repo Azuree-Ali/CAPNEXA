@@ -42,7 +42,7 @@ export const notificationsContent: NotificationsContent = {
       project: "Library Lens",
       time: "10 December",
       action: "Review proposal",
-      route: "/admin/proposals/review",
+      route: "/admin/proposals",
     },
   ],
 };

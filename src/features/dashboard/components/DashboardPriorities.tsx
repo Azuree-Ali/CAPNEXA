@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   dashboardContent as copy,
   type DashboardQueue,
   type DashboardQueueLink,
 } from "../content/dashboard.content";
-import { loadDashboardCount } from "../hooks/dashboard-queues";
-
-type CountState = { count: number } | { failed: true } | null;
-
+import { refreshOverview, useOverview } from "../hooks/overview";
 function PriorityCard({
   item,
   tone,
@@ -38,36 +35,16 @@ function PriorityCard({
 
 function CountedPriority({ queue }: { queue: DashboardQueue }) {
   const item = copy.work.queues[queue];
-  const [result, setResult] = useState<CountState>(null);
-  const [attempt, setAttempt] = useState(0);
+  const result = useOverview()[queue];
   const status = useRef<HTMLParagraphElement>(null);
-
-  useEffect(() => {
-    const request = new AbortController();
-    // [BACKEND-API] Read a queue total. GET /api/Admin/ProjectProposals or /api/Admin/ProjectAssignments/unassigned.
-    // Request: AdminProposalQueryDto or AdminUnassignedProjectsQueryDto.
-    // Response: AdminProposalListDto or AdminUnassignedProjectListDto, replacing the preview totalCount.
-    void loadDashboardCount(queue, request.signal).then(
-      (count) => {
-        if (!request.signal.aborted) setResult({ count });
-      },
-      () => {
-        if (!request.signal.aborted) setResult({ failed: true });
-      },
-    );
-    return () => request.abort();
-  }, [queue, attempt]);
-
   function retry() {
     status.current?.focus();
-    setResult(null);
-    setAttempt((value) => value + 1);
+    refreshOverview([queue]);
   }
-
-  const failed = result && "failed" in result;
+  const failed = result === "failed";
   let label = copy.work.loading;
-  if (result && "count" in result)
-    label = result.count === 0 ? item.empty : item.count(result.count);
+  if (typeof result === "object")
+    label = result.totalCount === 0 ? item.empty : item.count(result.totalCount);
   if (failed) label = copy.work.error;
 
   return (

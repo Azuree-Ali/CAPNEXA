@@ -1,0 +1,169 @@
+.projects-directory .academic-heading {
+  margin-block-end: 0.65rem;
+}
+.projects-directory .project-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  min-block-size: 48px;
+}
+.projects-directory .academic-metrics {
+  margin: 0;
+  display: block;
+}
+.projects-directory .academic-metrics > div {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.8rem;
+}
+.projects-directory .academic-metrics dd {
+  font-size: 1rem;
+  margin: 0;
+}
+.projects-directory .operation-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto auto auto;
+}
+.projects-directory .operation-tools label > input {
+  width: 100%;
+  min-inline-size: 0;
+  min-width: 0;
+  color: var(--capnexa-heading);
+  font-size: 1rem;
+}
+.projects-directory .operation-tools label {
+  border-color: var(--capnexa-muted);
+}
+.projects-directory button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+.projects-directory .project-submit {
+  background: var(--capnexa-brand-600);
+  border-color: var(--capnexa-brand-600);
+  color: var(--capnexa-surface);
+}
+.projects-directory .project-submit:hover {
+  background: var(--capnexa-brand-700);
+}
+.projects-directory button:disabled {
+  background: var(--capnexa-muted-surface);
+  color: var(--capnexa-body);
+  cursor: default;
+  opacity: 1;
+}
+.projects-directory a {
+  min-inline-size: 44px;
+  overflow-wrap: anywhere;
+  text-underline-offset: 0.2em;
+  font-weight: 600;
+}
+.projects-directory td {
+  overflow-wrap: anywhere;
+}
+.projects-directory .operation-secondary {
+  margin-block: 0.2rem 0;
+}
+.projects-directory .operation-pagination {
+  font-size: 0.88rem;
+  color: var(--capnexa-body);
+}
+.projects-directory:dir(rtl) :is(.operation-pagination, .project-summary) svg {
+  transform: scaleX(-1);
+}
+@media (max-width: 1260px) {
+  .projects-directory .operation-tools {
+    grid-template-columns: auto 1fr auto auto;
+  }
+  .projects-directory .operation-tools label {
+    grid-column: span 2;
+  }
+  .projects-directory .operation-refresh {
+    grid-column: 4;
+  }
+  .projects-directory .operation-tools button[type="reset"] {
+    justify-self: start;
+  }
+}
+@media (max-width: 760px) {
+  .projects-directory .operation-tools {
+    grid-template-columns: 1fr auto auto;
+    padding: 1rem;
+    gap: 0.6rem;
+  }
+  .projects-directory .operation-tools label {
+    grid-column: 1/-1;
+  }
+  .projects-directory .operation-refresh {
+    grid-column: auto;
+  }
+  .projects-directory .operation-tools button,
+  .projects-directory .operation-pagination button {
+    padding-inline: 0.55rem;
+    font-size: 0.84rem;
+  }
+  .projects-directory .operation-pagination {
+    padding: 1rem;
+    gap: 0.45rem;
+    justify-content: space-between;
+  }
+  .projects-directory .operation-table table {
+    min-inline-size: 0;
+  }
+  .projects-directory :is(table, tbody, tr) {
+    display: block;
+  }
+  .projects-directory thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .projects-directory tbody tr {
+    border-block-end: 1px solid var(--capnexa-border);
+    padding: 0.5rem 1rem 1rem;
+  }
+  .projects-directory tbody :is(th, td) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.12rem 0;
+    gap: 0.6rem;
+    border: 0;
+  }
+  .projects-directory td::before {
+    content: attr(data-label);
+    color: var(--capnexa-body);
+    font-size: 0.83rem;
+  }
+  .projects-directory .operation-secondary {
+    display: inline;
+    margin-inline-start: 0.45rem;
+  }
+}
+@media (max-width: 420px) {
+  .projects-directory .operation-tools {
+    grid-template-columns: 1fr 1fr;
+  }
+  .projects-directory .operation-refresh {
+    grid-column: 1/-1;
+  }
+  .projects-directory .operation-tools button[type="reset"] {
+    justify-self: stretch;
+  }
+  .projects-directory .operation-pagination {
+    justify-content: center;
+  }
+  .projects-directory .operation-pagination span {
+    order: -1;
+    width: 100%;
+    text-align: center;
+  }
+}

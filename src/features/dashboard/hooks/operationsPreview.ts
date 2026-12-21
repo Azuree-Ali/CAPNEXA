@@ -1,3 +1,4 @@
+import { recordsChanged } from "./overviewChanges";
 import { snapshot, save } from "@/features/students/hooks/studentPreview";
 import { studentForm } from "@/features/students/content/studentProfile.content";
 import { operationsPreview as seed } from "../content/operationsPreview.content";
@@ -146,7 +147,7 @@ function updateCapacity(supervisor: ReturnType<typeof previewSupervisor>) {
   supervisor.assignedProjectsCount = supervisor.assignedProjects.length;
   supervisor.availableCapacity = supervisor.maxProjects - supervisor.assignedProjectsCount;
 }
-export function applyPreviewChange(action: Change, id: string, value: string): void {
+function mutatePreview(action: Change, id: string, value: string): void {
   if (action === "activate" || action === "deactivate") {
     const existing = snapshot().find((student) => student.id === id);
     if (existing) save({ ...existing, active: action === "activate" });
@@ -208,4 +209,12 @@ export function applyPreviewChange(action: Change, id: string, value: string): v
       }
     }
   }
+}
+
+export function assignedPreviewSource() {
+  return { proposals: records.proposals, supervisors: records.supervisors };
+}
+export function applyPreviewChange(action: Change, id: string, value: string) {
+  mutatePreview(action, id, value);
+  recordsChanged("students", "supervisors", "projects", "proposals", "assignments");
 }

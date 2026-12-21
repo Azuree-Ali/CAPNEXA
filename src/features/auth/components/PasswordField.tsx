@@ -1,6 +1,5 @@
 import { loginCopy as copy } from "@/features/auth/content/login.content";
 import { useState } from "react";
-import { StitchIcon } from "./StitchIcon";
 interface Props {
   value: string;
   onChange: (value: string) => void;
@@ -9,18 +8,19 @@ interface Props {
 }
 export function PasswordField({ value, onChange, error, disabled }: Props) {
   const [visible, setVisible] = useState(false);
+  const VisibilityIcon = visible ? copy.icons.hide : copy.icons.show;
   return (
     <div className="form-field">
       <label htmlFor="password">{copy.password}</label>
       <div className={`input-wrap ${error ? "invalid" : ""}`}>
-        <StitchIcon name="lock" size={18} />
+        <copy.icons.lock aria-hidden="true" size={18} />
         <input
           id="password"
           name="password"
           type={visible ? "text" : "password"}
           autoComplete="current-password"
           required
-          placeholder={copy.separator2}
+          placeholder={copy.passwordPlaceholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
@@ -35,7 +35,7 @@ export function PasswordField({ value, onChange, error, disabled }: Props) {
           aria-label={visible ? copy.hidePassword : copy.showPassword}
           aria-pressed={visible}
         >
-          <StitchIcon name={visible ? "visibility_off" : "visibility"} size={20} />
+          <VisibilityIcon aria-hidden="true" size={20} />
         </button>
       </div>
       {error && (

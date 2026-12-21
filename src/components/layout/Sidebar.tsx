@@ -1,3 +1,5 @@
+import { useOverview } from "@/features/dashboard/hooks/overview";
+import { dashboardContent } from "@/features/dashboard/content/dashboard.content";
 import { portalCopy as copy } from "./portal.content";
 import { setSession } from "@/lib/api/api-client";
 import { NavLink, useNavigate } from "react-router-dom";
@@ -15,6 +17,7 @@ export function Sidebar({
   user: PortalIdentity;
   onClose?: () => void;
 }) {
+  const overview = useOverview();
   const navigate = useNavigate();
   function logout() {
     setSession(null);
@@ -51,10 +54,28 @@ export function Sidebar({
         {navigation[role].map((group, index) => (
           <div className="portal-nav-group" key={group.label ?? index}>
             {group.label ? <p className="portal-group-label">{group.label}</p> : null}
-            {group.items.map(({ label, path, icon: Icon, badge, available }) =>
-              available ? (
+            {group.items.map(({ label, path, icon: Icon }) => {
+              const metric =
+                role === "Admin"
+                  ? dashboardContent.metrics.find((item) => item.id === path)
+                  : undefined;
+              const queue =
+                role === "Admin" && (path === "proposals" || path === "assignments")
+                  ? path
+                  : undefined;
+              const key = metric?.id ?? queue;
+              const result = key ? overview[key] : undefined;
+              const count = typeof result === "object" ? result.totalCount : undefined;
+              const hint =
+                count === undefined
+                  ? undefined
+                  : queue
+                    ? dashboardContent.work.queues[queue].count(count)
+                    : metric?.label + " · " + count;
+              return (
                 <NavLink
                   key={path}
+                  aria-description={hint}
                   to={`${base}/${path}`}
                   onClick={onClose}
                   className={({ isActive }) => `portal-nav-item${isActive ? " is-active" : ""}`}
@@ -63,22 +84,14 @@ export function Sidebar({
                     <Icon size={18} strokeWidth={1.8} />
                   </span>
                   <span>{label}</span>
+                  {count !== undefined && (
+                    <span aria-hidden="true" title={hint} className="portal-count">
+                      {count.toLocaleString("en")}
+                    </span>
+                  )}
                 </NavLink>
-              ) : (
-                <span
-                  key={path}
-                  className="portal-nav-item portal-unavailable"
-                  aria-disabled="true"
-                  title={copy.planned}
-                >
-                  <span className="portal-nav-icon" aria-hidden="true">
-                    <Icon size={18} strokeWidth={1.8} />
-                  </span>
-                  <span>{label}</span>
-                  {badge ? <span className="portal-count">{badge}</span> : null}
-                </span>
-              ),
-            )}
+              );
+            })}
           </div>
         ))}
       </nav>

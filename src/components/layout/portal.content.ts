@@ -9,7 +9,6 @@ export interface PortalContent {
   searchResults: string;
   noDestinations: string;
   searchHint: string;
-  notifications: string;
   helpLabel: string;
   preferencesLabel: string;
   searchPlaceholder: string;
@@ -18,10 +17,6 @@ export interface PortalContent {
   skip: string;
   navigation: string;
   closeHelp: string;
-  helpTitle: string;
-  liveHelp: string;
-  previewHelp: string;
-  notificationHelp: string;
 }
 
 export const portalCopy: PortalContent = {
@@ -72,8 +67,7 @@ export const portalCopy: PortalContent = {
   searchResults: "Search results",
   noDestinations: "No matching destinations.",
   searchHint: "Search available workspace destinations.",
-  notifications: "Notifications",
-  helpLabel: "Help & Documentation",
+  helpLabel: "Help for this page",
   preferencesLabel: "Open preferences",
   searchPlaceholder: "Search destinations…",
   accountProfile: "Account profile",
@@ -81,10 +75,4 @@ export const portalCopy: PortalContent = {
   skip: "Skip to content",
   navigation: "navigation",
   closeHelp: "Close help",
-  helpTitle: "CAPNEXA workspace help",
-  liveHelp:
-    "The account profile shows identity and roles. Profile preferences are unavailable in connected mode.",
-  previewHelp:
-    "Use search to find workspace destinations and profile sections. Profile changes are stored in this browser preview.",
-  notificationHelp: "The Admin notification center contains demonstration records.",
 };

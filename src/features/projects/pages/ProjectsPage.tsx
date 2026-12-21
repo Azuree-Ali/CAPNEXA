@@ -1,91 +1,162 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { WorkspaceHeading } from "@/components/layout/WorkspaceHeading";
-import { workspaceCopy } from "@/components/data-table/workspace.content";
-import { projectsContent as copy } from "../content/projects.content";
+import { WorkspaceMetrics } from "@/components/data-table/WorkspaceMetrics";
+import { TableSkeleton } from "@/components/feedback/Skeleton";
+import { connected } from "@/lib/api/api-client";
+import { projectsContent as c } from "../content/projects.content";
+import { useAssigned, supervisorName, reviewed } from "../hooks/useAssigned";
+import type { AdminAssignedProjectListItemDto } from "../types/projects.types";
+import "./projects.css";
 
-export function ProjectsPage() {
-  const [search, setSearch] = useState("");
-  const [stage, setStage] = useState("");
-  const stages = [...new Set(copy.records.map((record) => record.stage))];
-  const records = copy.records.filter(
-    (record) =>
-      (!stage || record.stage === stage) &&
-      [record.title, record.id, record.team]
-        .join(" ")
-        .toLowerCase()
-        .includes(search.trim().toLowerCase()),
-  );
+function ProjectTable({
+  items,
+  search,
+}: {
+  items: AdminAssignedProjectListItemDto[];
+  search: string;
+}) {
   return (
-    <section className="academic-workspace">
-      <WorkspaceHeading title={copy.title} description={copy.description} />
-      <div className="academic-records">
-        <div className="academic-tools">
-          <label>
-            {copy.search}
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
-          <label>
-            {copy.stage}
-            <select value={stage} onChange={(event) => setStage(event.target.value)}>
-              <option value="">{copy.allStages}</option>
-              {stages.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
-          </label>
+    <div
+      className="academic-scroll operation-table"
+      role="region"
+      aria-label={c.title}
+      tabIndex={0}
+    >
+      <table>
+        <caption className="academic-sr-only">{c.title}</caption>
+        <thead>
+          <tr>
+            {c.columns.map((col) => (
+              <th key={col} scope="col">
+                {col}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((p) => (
+            <tr key={p.projectId}>
+              <th scope="row">
+                <Link to={{ pathname: String(p.projectId), search }}>{p.title}</Link>
+              </th>
+              <td data-label={c.columns[1]}>
+                <span>
+                  {p.team.name}
+                  <small className="operation-secondary">{p.team.teamCode}</small>
+                </span>
+              </td>
+              <td data-label={c.columns[2]}>{p.team.memberCount}</td>
+              <td data-label={c.columns[3]}>
+                <Link to={"/admin/supervisors?detail=" + p.supervisor.supervisorId}>
+                  {supervisorName(p)}
+                </Link>
+              </td>
+              <td data-label={c.columns[4]}>{reviewed(p)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+export function ProjectsPage() {
+  const [params, update] = useSearchParams();
+  const { title, teamCode, page, data, error, retry } = useAssigned(params);
+  const pending = !data && !error;
+  function move(n: number) {
+    const next = new URLSearchParams(params);
+    next.set("page", String(n));
+    update(next);
+  }
+  return (
+    <section className="academic-workspace connected-workspace projects-directory">
+      <WorkspaceHeading title={c.title} description={c.description} preview={false}>
+        <small className="academic-status" data-connected={connected}>
+          {connected ? c.live : c.preview}
+        </small>
+      </WorkspaceHeading>
+      <div className="project-summary">
+        <Link to="/admin/dashboard">
+          <c.icons.back size={16} aria-hidden="true" />
+          {c.overview}
+        </Link>
+        <div aria-live="polite">
+          {data && <WorkspaceMetrics items={[{ label: c.total, value: data.totalCount }]} />}
         </div>
-        {records.length ? (
-          <div className="academic-scroll">
-            <table>
-              <thead>
-                <tr>
-                  {copy.columns.map((label) => (
-                    <th key={label} scope="col">
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {records.map((record) => (
-                  <tr key={record.id}>
-                    <th scope="row">
-                      {record.route ? <Link to={record.route}>{record.title}</Link> : record.title}
-                      <small className="academic-secondary">{record.id}</small>
-                    </th>
-                    <td>{record.team}</td>
-                    <td>{record.stage}</td>
-                    <td>
-                      <progress
-                        aria-label={record.title + " " + copy.columns[3]}
-                        max={100}
-                        value={record.progress}
-                      />{" "}
-                      <span>{record.progress}%</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      </div>
+      <div className="academic-records academic-result">
+        <form
+          className="academic-tools operation-tools"
+          key={params.toString()}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const fields = new FormData(event.currentTarget);
+            const next = new URLSearchParams();
+            for (const name of ["title", "teamCode"]) {
+              const value = String(fields.get(name) ?? "").trim();
+              if (value) next.set(name, value);
+            }
+            if (next.toString() === params.toString()) retry();
+            else update(next);
+          }}
+        >
+          <label>
+            <span>{c.search}</span>
+            <input name="title" type="search" defaultValue={title} />
+          </label>
+          <label>
+            <span>{c.code}</span>
+            <input name="teamCode" type="search" defaultValue={teamCode} />
+          </label>
+          <button type="submit" className="project-submit">
+            <c.icons.search size={16} aria-hidden="true" />
+            {c.submit}
+          </button>
+          <button type="reset" onClick={() => update({})}>
+            {c.reset}
+          </button>
+          <button type="button" className="operation-refresh" onClick={retry} disabled={pending}>
+            <c.icons.refresh size={16} aria-hidden="true" />
+            {c.refresh}
+          </button>
+        </form>
+        {error ? (
+          <div className="academic-empty">
+            <p role="alert">{error}</p>
+            <button onClick={retry}>{c.retry}</button>
+          </div>
+        ) : !data ? (
+          <div className="academic-empty is-loading" role="status">
+            {c.loading}
+            <TableSkeleton />
           </div>
         ) : (
-          <div className="academic-empty">
-            <p role="status">{workspaceCopy.empty}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setStage("");
-                setSearch("");
-              }}
-            >
-              {workspaceCopy.clear}
-            </button>
-          </div>
+          <>
+            {data.items.length ? (
+              <ProjectTable items={data.items} search={params.toString()} />
+            ) : (
+              <div className="academic-empty" role="status">
+                {c.empty}
+              </div>
+            )}
+            {(data.totalPages > 0 || page > 1) && (
+              <nav className="academic-tools operation-pagination" aria-label={c.navigation}>
+                <button disabled={page <= 1} onClick={() => move(page - 1)}>
+                  <c.icons.previous size={16} aria-hidden="true" />
+                  {c.previous}
+                </button>
+                {data.totalPages > 0 && (
+                  <span aria-live="polite">
+                    {c.page} {data.page} / {data.totalPages}
+                  </span>
+                )}
+                <button disabled={page >= data.totalPages} onClick={() => move(page + 1)}>
+                  {c.next}
+                  <c.icons.next size={16} aria-hidden="true" />
+                </button>
+              </nav>
+            )}
+          </>
         )}
       </div>
     </section>

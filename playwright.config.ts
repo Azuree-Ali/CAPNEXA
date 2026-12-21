@@ -5,7 +5,10 @@ const contractUrl = "http://127.0.0.1:4272";
 export default defineConfig({
   testDir: "./tests",
   workers: 1,
-  use: { viewport: { width: 1440, height: 900 } },
+  use: {
+    launchOptions: { executablePath: process.env.CHROMIUM_PATH },
+    viewport: { width: 1440, height: 900 },
+  },
   projects: [
     { name: "preview", testIgnore: "**/*-contract.spec.ts", use: { baseURL: previewUrl } },
     {
@@ -24,7 +27,14 @@ export default defineConfig({
     {
       command: "npm run dev -- --host 127.0.0.1 --port 4272 --strictPort",
       url: contractUrl,
-      env: { VITE_AUTH_MODE: "live", VITE_API_BASE_URL: "https://capnexa.test" },
+      env: {
+        VITE_AUTH_MODE: "live",
+        VITE_API_BASE_URL: "https://capnexa.test",
+        VITE_ADMIN_ACADEMIC_FILTERS: JSON.stringify({
+          departments: ["Computer Science", "Information Systems"],
+          academicYears: ["2025–2026", "2026–2027"],
+        }),
+      },
       reuseExistingServer: false,
     },
   ],
