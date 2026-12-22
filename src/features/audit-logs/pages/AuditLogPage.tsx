@@ -1,3 +1,4 @@
+import { usePreviousView, useRememberView } from "@/components/layout/workspaceHistory";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { connected } from "@/lib/api/api-client";
 import { WorkspaceHeading } from "@/components/layout/WorkspaceHeading";
@@ -16,8 +17,15 @@ function defaultRequest(category: AuditCategory): AuditRequest {
   return { category, query: { page: 1, pageSize: defaultPageSize } };
 }
 
-function AuditCategoryPanel({ category }: { category: AuditCategory }) {
-  const [request, setRequest] = useState<AuditRequest>(() => defaultRequest(category));
+function AuditCategoryPanel({
+  request,
+  setRequest,
+}: {
+  request: AuditRequest;
+  setRequest: (next: AuditRequest) => void;
+}) {
+  const category = request.category;
+  const [reset, clear] = useState(0);
   const [selection, setSelection] = useState<SelectedAuditLog>();
   const recordsHeading = useRef<HTMLHeadingElement>(null);
   // [BACKEND-API] GET /api/Admin/SecurityAuditLogs or GET /api/Admin/AuditLogs.
@@ -40,10 +48,16 @@ function AuditCategoryPanel({ category }: { category: AuditCategory }) {
       aria-labelledby={"audit-tab-" + category}
       className="audit-panel"
     >
+      <p className="audit-hint">{copy.hint[category]}</p>
       <AuditLogFilters
+        key={reset}
+        initial={request}
         category={category}
         onApply={setRequest}
-        onClear={() => setRequest(defaultRequest(category))}
+        onClear={() => {
+          clear((n) => n + 1);
+          setRequest(defaultRequest(category));
+        }}
       />
       <section className="audit-records" aria-labelledby="audit-records-title">
         <header className="audit-records-head">
@@ -120,8 +134,17 @@ function AuditCategoryPanel({ category }: { category: AuditCategory }) {
 }
 
 export function AuditLogPage() {
-  const [category, setCategory] = useState<AuditCategory>("security");
-  const [focusTab, setFocusTab] = useState<AuditCategory>("security");
+  const saved = usePreviousView("audit");
+  const [requests, save] = useState<Record<AuditCategory, AuditRequest>>(
+    () =>
+      saved?.requests ?? {
+        security: defaultRequest("security"),
+        activity: defaultRequest("activity"),
+      },
+  );
+  const [category, setCategory] = useState<AuditCategory>(saved?.category ?? "security");
+  const [focusTab, setFocusTab] = useState<AuditCategory>(saved?.category ?? "security");
+  useRememberView("audit", { category, requests });
   const tabList = useRef<HTMLDivElement>(null);
 
   function moveTab(event: KeyboardEvent<HTMLButtonElement>, current: AuditCategory) {
@@ -181,7 +204,11 @@ export function AuditLogPage() {
           );
         })}
       </div>
-      <AuditCategoryPanel key={category} category={category} />
+      <AuditCategoryPanel
+        key={category}
+        request={requests[category]}
+        setRequest={(next) => save((prev) => ({ ...prev, [category]: next }))}
+      />
     </section>
   );
 }

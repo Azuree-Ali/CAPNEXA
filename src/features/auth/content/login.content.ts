@@ -4,7 +4,7 @@ import {
   LockKeyhole,
   Eye,
   EyeOff,
-  ShieldUser,
+  School,
   LoaderCircle,
   Landmark,
   ClipboardCheck,
@@ -59,7 +59,7 @@ export interface LoginContent {
 }
 export const loginCopy: LoginContent = {
   icons: {
-    access: ShieldUser,
+    access: School,
     lock: LockKeyhole,
     show: Eye,
     hide: EyeOff,

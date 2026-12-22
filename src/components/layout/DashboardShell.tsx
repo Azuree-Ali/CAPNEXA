@@ -1,3 +1,5 @@
+import { WorkspaceContext, type WorkspaceHistory } from "./workspaceHistory";
+import { useWorkspacePosition } from "./useWorkspacePosition";
 import { connected, currentUser, adminName, subscribeSession } from "@/lib/api/api-client";
 import { SiteFooter } from "./SiteFooter";
 import { branding } from "../branding/branding.content";
@@ -11,6 +13,8 @@ import type { PortalRole } from "../../config/navigation";
 import "../../styles/portal.css";
 import { portalCopy as copy } from "./portal.content";
 export function DashboardShell({ role, children }: { role: PortalRole; children: ReactNode }) {
+  useWorkspacePosition();
+  const [views] = useState<WorkspaceHistory>(() => ({ directory: new Map(), audit: new Map() }));
   const drawer = useRef<HTMLDialogElement>(null);
   const privacy = useRef<HTMLDialogElement>(null);
   const help = useRef<HTMLDialogElement>(null);
@@ -81,7 +85,7 @@ export function DashboardShell({ role, children }: { role: PortalRole; children:
           onHelp={() => help.current?.showModal()}
         />
         <main id="portal-main" className="portal-main" tabIndex={-1}>
-          {children}
+          <WorkspaceContext.Provider value={views}>{children}</WorkspaceContext.Provider>
         </main>
         <SiteFooter
           onPrivacy={() => privacy.current?.showModal()}
@@ -90,15 +94,24 @@ export function DashboardShell({ role, children }: { role: PortalRole; children:
       </div>
       <dialog
         ref={privacy}
-        className="info-dialog"
+        className="portal-help workspace-guide privacy-guide"
         aria-labelledby="privacy-heading"
         data-backdrop-close
       >
-        <h2 id="privacy-heading">{branding.privacy}</h2>
+        <header>
+          <span>{branding.privacy}</span>
+          <button
+            type="button"
+            className="portal-icon"
+            aria-label={branding.close}
+            onClick={() => privacy.current?.close()}
+          >
+            <branding.closeIcon aria-hidden="true" size={19} />
+          </button>
+        </header>
+        <h2 id="privacy-heading">{branding.privacyHeading}</h2>
         <p>{branding.privacyNotice}</p>
-        <button type="button" className="primary-button" onClick={() => privacy.current?.close()}>
-          {branding.close}
-        </button>
+        <footer>{connected ? branding.privacyLive : branding.privacyPreview}</footer>
       </dialog>
       <WorkspaceHelp role={role} dialog={help} />
     </div>

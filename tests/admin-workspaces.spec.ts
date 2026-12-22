@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("submission inspector opens the corresponding review history", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("/admin/submissions");
-  await page.getByLabel("Review status").selectOption("Awaiting review");
+  await page.getByRole("button", { name: /Awaiting review/ }).click();
   await expect(page.getByText("Atlas route mapping outline")).toHaveCount(0);
   await page.getByText("Atlas design brief", { exact: true }).click();
   await page.getByRole("link", { name: "Review history" }).click();

@@ -1,3 +1,6 @@
+import { usePreviousView, useRememberView } from "@/components/layout/workspaceHistory";
+import { useRecordReturn } from "@/components/layout/useRecordReturn";
+import { useLocation } from "react-router-dom";
 import { publishDirectoryCount } from "../hooks/overview";
 import { academicFiltersContent } from "../content/academicFilters.content";
 import { academicFilterOptions } from "../hooks/academicFilterOptions";
@@ -22,7 +25,7 @@ import {
 } from "../content/operations.content";
 import { dashboardContent } from "../content/dashboard.content";
 import { loadList } from "../hooks/operations";
-import type { Change, Entry, Listing, OperationDomain } from "../types/operations.types";
+import type { Change, Listing, OperationDomain } from "../types/operations.types";
 import { OperationsDetail } from "./OperationsDetail";
 import { TableSkeleton } from "@/components/feedback/Skeleton";
 import { WorkspaceMetrics } from "@/components/data-table/WorkspaceMetrics";
@@ -39,6 +42,7 @@ function badgeTone(value: string): "success" | "danger" | "pending" | null {
 }
 
 export function OperationsPage({ domain }: { domain: OperationDomain }) {
+  const { origin, back } = useRecordReturn();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const id = params.get("detail");
@@ -56,7 +60,7 @@ export function OperationsPage({ domain }: { domain: OperationDomain }) {
         key={domain + id}
         domain={domain}
         row={{ id, title: operationPages[domain].title, cells: [] }}
-        onClose={() => navigate("/admin/" + domain, { replace: true })}
+        onClose={() => (origin ? back() : navigate("/admin/" + domain, { replace: true }))}
       />
     );
   if (!connected && domain === "students" && params.has("preview-tools"))
@@ -72,18 +76,39 @@ function OperationsDirectory({
   domain: OperationDomain;
   initialSearch: string;
 }) {
-  const [department, setDepartment] = useState("");
-  const [year, setYear] = useState("");
-  const [row, select] = useState<Entry | null>(null);
-  const [page, setPage] = useState(1);
-  const [proposalStatus, setProposalStatus] = useState<ProposalStatus>("PendingReview");
-  const [isActiveFilter, setIsActiveFilter] = useState<BooleanFilter>("");
-  const [hasCapacityFilter, setHasCapacityFilter] = useState<BooleanFilter>("");
-  const [search, setSearch] = useState(initialSearch);
-  const [query, setQuery] = useState(initialSearch);
+  const saved = usePreviousView("directory");
+  const [department, setDepartment] = useState(saved?.department ?? "");
+  const [year, setYear] = useState(saved?.year ?? "");
+  const current = useLocation();
+  const navigate = useNavigate();
+  const state: unknown = current.state;
+  const selected =
+    state && typeof state === "object" && "selected" in state ? state.selected : null;
+  const [page, setPage] = useState(saved?.page ?? 1);
+  const [proposalStatus, setProposalStatus] = useState<ProposalStatus>(
+    saved?.proposalStatus ?? "PendingReview",
+  );
+  const [isActiveFilter, setIsActiveFilter] = useState<BooleanFilter>(saved?.isActiveFilter ?? "");
+  const [hasCapacityFilter, setHasCapacityFilter] = useState<BooleanFilter>(
+    saved?.hasCapacityFilter ?? "",
+  );
+  const [search, setSearch] = useState(saved?.search ?? initialSearch);
+  const [query, setQuery] = useState(saved?.query ?? initialSearch);
+  useRememberView("directory", {
+    department,
+    year,
+    page,
+    proposalStatus,
+    isActiveFilter,
+    hasCapacityFilter,
+    search,
+    query,
+  });
   const [revision, reload] = useState(0);
   const [result, setResult] = useState<Result>(null);
   const [completed, setCompleted] = useState<Change | null>(null);
+  const row =
+    result && "data" in result ? result.data.items.find((item) => item.id === selected) : undefined;
   const focusOnReturn = useRef(false);
   const title = operationPages[domain].title;
 
@@ -172,10 +197,12 @@ function OperationsDirectory({
         row={row}
         onClose={(change) => {
           setCompleted(change ?? null);
-          focusOnReturn.current = true;
-          select(null);
-          if (change) setPage(1);
-          refresh();
+          focusOnReturn.current = Boolean(change);
+          if (change) {
+            setPage(1);
+            refresh();
+          }
+          navigate(-1);
         }}
       />
     );
@@ -398,7 +425,15 @@ function OperationsDirectory({
                     {result.data.items.map((item) => (
                       <tr key={item.id}>
                         <th scope="row">
-                          <button type="button" onClick={() => select(item)}>
+                          <button
+                            type="button"
+                            data-row={item.id}
+                            onClick={() =>
+                              navigate(current.pathname + current.search, {
+                                state: { selected: item.id },
+                              })
+                            }
+                          >
                             {item.title}
                           </button>
                           {item.secondary && (

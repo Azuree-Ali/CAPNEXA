@@ -9,8 +9,8 @@ export function LoginPage() {
         <AuthBrandPanel />
         <div className="login-form-panel">
           <div className="login-form-content">
-            <span className="access-pill">
-              <copy.icons.access aria-hidden="true" size={15} />
+            <span className="staff-identity">
+              <copy.icons.access aria-hidden="true" size={22} strokeWidth={1.65} />
               {copy.portalLabel}
             </span>
             <h2>{copy.welcomeBack}</h2>

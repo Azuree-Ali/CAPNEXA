@@ -69,12 +69,6 @@
   padding: 0;
   max-width: 470px;
 }
-.auth-layout .access-pill {
-  color: var(--capnexa-brand-700);
-  background: var(--capnexa-brand-50);
-  margin-bottom: 12px;
-  font-size: 12px;
-}
 .auth-layout .login-form-content h2,
 .auth-layout .recovery-heading h1 {
   color: var(--capnexa-brand-900);
@@ -268,9 +262,6 @@
     gap: 14px;
     margin-top: 14px;
   }
-  .auth-layout .access-pill {
-    margin-bottom: 8px;
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .staff-accounts button {
@@ -304,4 +295,17 @@
 .auth-layout .site-header button:focus-visible,
 .auth-layout .site-footer button:focus-visible {
   outline-color: var(--capnexa-brand-600);
+}
+.auth-layout .staff-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--capnexa-brand-700);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.025em;
+  margin-bottom: 10px;
+}
+.auth-layout .staff-identity svg {
+  color: var(--capnexa-brand-900);
 }
