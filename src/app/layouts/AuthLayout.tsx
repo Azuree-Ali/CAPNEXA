@@ -40,14 +40,6 @@ export function AuthLayout() {
     dialogRef.current?.close();
   }
 
-  function infoButton(label: string) {
-    return (
-      <button type="button" className="text-button" onClick={() => setInfo(label)}>
-        {label}
-      </button>
-    );
-  }
-
   return (
     <div className="auth-layout">
       <a className="skip-link" href="#main-content">
@@ -59,11 +51,6 @@ export function AuthLayout() {
           <div className="header-brand">
             <BrandLogo variant="header" />
           </div>
-
-          <nav aria-label={loginCopy.support}>
-            {infoButton(branding.privacy)}
-            {infoButton(branding.help)}
-          </nav>
         </div>
       </header>
 

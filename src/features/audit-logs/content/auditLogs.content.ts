@@ -17,6 +17,7 @@ export interface AuditLogContent {
   description: string;
   preview: string;
   categoryLabel: string;
+  hint: Record<AuditCategory, string>;
   categories: Record<AuditCategory, { title: string; icon: LucideIcon }>;
   icons: Record<"refresh" | "filter" | "close" | "success", LucideIcon>;
   filters: {
@@ -237,6 +238,12 @@ export const auditLogsContent: AuditLogContent = {
   description: "Review security events and administrative or user activity across CAPNEXA.",
   preview: "Preview mode · Demonstration data",
   categoryLabel: "Audit log categories",
+  hint: {
+    security:
+      "Track access attempts by outcome, provider or user. User ID matches the actor or target.",
+    activity:
+      "Trace changes by action, record or actor. Use the entity ID to follow a single record.",
+  },
   categories: {
     security: { title: "Security logs", icon: Shield },
     activity: { title: "Activity logs", icon: ClipboardList },

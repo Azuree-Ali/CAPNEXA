@@ -20,7 +20,7 @@ export const reviewsAtlasDesignContent: ReviewHistoryContent = {
       id: "v2",
       title: "Revised design brief",
       reviewer: "Pending review",
-      feedback: "Team Atlas added wheelchair route criteria and updated its map legend.",
+      feedback: "No supervisor feedback yet.",
       date: "12 December",
       status: "Awaiting review",
     },

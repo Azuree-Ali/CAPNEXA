@@ -8,10 +8,12 @@ import { formatAuditCode } from "./audit-log-format";
 export const defaultPageSize = 20;
 
 function AuditSelect({
+  initial,
   name,
   label,
   items,
 }: {
+  initial?: string;
   name: string;
   label: string;
   items: readonly { value: string; label: string }[];
@@ -19,7 +21,7 @@ function AuditSelect({
   return (
     <label>
       {label}
-      <select name={name}>
+      <select name={name} defaultValue={initial}>
         <option value="">{copy.filters.anyOption}</option>
         {items.map((item) => (
           <option key={item.value} value={item.value}>
@@ -31,7 +33,7 @@ function AuditSelect({
   );
 }
 
-function ActivityActionFilter() {
+function ActivityActionFilter({ initial }: { initial?: string }) {
   // [BACKEND-API] GET /api/Admin/AuditLogs/actions. No request parameters → AdminAuditLogActionsDto.
   const { state, refresh } = useAuditRequest(loadAuditActions, undefined);
   const actions = state.status === "success" ? state.data.actions : [];
@@ -40,7 +42,7 @@ function ActivityActionFilter() {
     <div className="audit-action-field">
       <label>
         {copy.filters.action}
-        <select name="action" disabled={!groups.length}>
+        <select key={groups.length} defaultValue={initial} name="action" disabled={!groups.length}>
           <option value="">{copy.filters.anyOption}</option>
           {groups.map((key) => (
             <optgroup
@@ -77,12 +79,15 @@ function ActivityActionFilter() {
 }
 
 interface Props {
+  initial: AuditRequest;
   category: AuditCategory;
   onApply: (request: AuditRequest) => void;
   onClear: () => void;
 }
 
-export function AuditLogFilters({ category, onApply, onClear }: Props) {
+export function AuditLogFilters({ initial, category, onApply, onClear }: Props) {
+  const security = initial.category === "security" ? initial.query : undefined;
+  const activity = initial.category === "activity" ? initial.query : undefined;
   const [invalidRange, setInvalidRange] = useState(false);
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -144,16 +149,19 @@ export function AuditLogFilters({ category, onApply, onClear }: Props) {
         {category === "security" ? (
           <>
             <AuditSelect
+              initial={security?.eventType}
               name="eventType"
               label={copy.filters.eventType}
               items={copy.filters.eventTypes}
             />
             <AuditSelect
+              initial={security?.outcome}
               name="outcome"
               label={copy.filters.outcome}
               items={copy.filters.outcomes}
             />
             <AuditSelect
+              initial={security?.provider}
               name="provider"
               label={copy.filters.provider}
               items={copy.filters.providers}
@@ -161,14 +169,14 @@ export function AuditLogFilters({ category, onApply, onClear }: Props) {
           </>
         ) : (
           <>
-            <ActivityActionFilter />
+            <ActivityActionFilter initial={activity?.action} />
             <label>
               {copy.filters.entityType}
-              <input name="entityType" />
+              <input name="entityType" defaultValue={activity?.entityType} />
             </label>
             <label>
               {copy.filters.entityId}
-              <input name="entityId" dir="auto" />
+              <input name="entityId" defaultValue={activity?.entityId} dir="auto" />
             </label>
           </>
         )}
@@ -176,6 +184,7 @@ export function AuditLogFilters({ category, onApply, onClear }: Props) {
           {copy.filters.userId}
           <input
             name="userId"
+            defaultValue={initial.query.userId}
             type="search"
             placeholder={copy.filters.userHint[category]}
             dir="auto"
@@ -185,6 +194,7 @@ export function AuditLogFilters({ category, onApply, onClear }: Props) {
           {copy.filters.from}
           <input
             name="from"
+            defaultValue={initial.query.from?.slice(0, 10)}
             type="date"
             aria-invalid={invalidRange || undefined}
             aria-describedby={invalidRange ? "audit-date-error" : undefined}
@@ -194,6 +204,7 @@ export function AuditLogFilters({ category, onApply, onClear }: Props) {
           {copy.filters.to}
           <input
             name="to"
+            defaultValue={initial.query.to?.slice(0, 10)}
             type="date"
             aria-invalid={invalidRange || undefined}
             aria-describedby={invalidRange ? "audit-date-error" : undefined}
@@ -201,7 +212,7 @@ export function AuditLogFilters({ category, onApply, onClear }: Props) {
         </label>
         <label>
           {copy.filters.pageSize}
-          <select name="pageSize" defaultValue={defaultPageSize}>
+          <select name="pageSize" defaultValue={initial.query.pageSize}>
             {copy.filters.pageSizes.map((size) => (
               <option key={size}>{size}</option>
             ))}

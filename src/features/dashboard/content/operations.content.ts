@@ -38,6 +38,10 @@ export interface OperationsContent {
     | "confirm"
     | "cancel"
     | "back"
+    | "backProject"
+    | "backProjects"
+    | "backFiles"
+    | "backOverview"
     | "field"
     | "value"
     | "activate"
@@ -157,6 +161,10 @@ export const operations: OperationsContent = {
     confirm: "Confirm change",
     cancel: "Cancel",
     back: "Back to directory",
+    backProject: "Back to project",
+    backProjects: "Back to projects",
+    backFiles: "Back to submission",
+    backOverview: "Back to overview",
     field: "Record",
     value: "Details",
     activate: "Activate account",

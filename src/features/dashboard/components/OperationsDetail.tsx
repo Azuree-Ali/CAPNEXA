@@ -1,3 +1,4 @@
+import { useRecordReturn } from "@/components/layout/useRecordReturn";
 import { connected } from "@/lib/api/api-client";
 import { TableSkeleton } from "@/components/feedback/Skeleton";
 import { useEffect, useRef, useState } from "react";
@@ -49,6 +50,7 @@ export function OperationsDetail({
   row: Entry;
   onClose: (change?: Change) => void;
 }) {
+  const { origin } = useRecordReturn();
   const [result, setResult] = useState<Result>(null);
   const [revision, reload] = useState(0);
   const [target, setTarget] = useState<DialogTarget | null>(null);
@@ -159,7 +161,15 @@ export function OperationsDetail({
       <header className="academic-heading">
         <button type="button" onClick={() => onClose()} className="operation-back">
           <ArrowLeft size={16} aria-hidden="true" />
-          {t.back}
+          {origin?.startsWith("/admin/projects/")
+            ? t.backProject
+            : origin?.startsWith("/admin/projects")
+              ? t.backProjects
+              : origin?.startsWith("/admin/submissions")
+                ? t.backFiles
+                : origin
+                  ? t.backOverview
+                  : t.back}
         </button>
         <h1 tabIndex={-1} ref={title}>
           {data?.title ?? row.title}

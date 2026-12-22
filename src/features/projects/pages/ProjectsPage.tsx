@@ -1,4 +1,5 @@
-import { Link, useSearchParams } from "react-router-dom";
+import { RecordLink as Link } from "@/components/layout/RecordLink";
+import { useSearchParams } from "react-router-dom";
 import { WorkspaceHeading } from "@/components/layout/WorkspaceHeading";
 import { WorkspaceMetrics } from "@/components/data-table/WorkspaceMetrics";
 import { TableSkeleton } from "@/components/feedback/Skeleton";

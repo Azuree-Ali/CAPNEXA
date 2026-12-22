@@ -2427,3 +2427,29 @@
     margin-inline-start: 0.1rem;
   }
 }
+.portal-shell .footer-inner .text-button {
+  color: var(--capnexa-brand-700);
+  font-weight: 600;
+}
+.portal-shell .footer-inner .text-button:hover {
+  background: var(--capnexa-brand-50);
+}
+.privacy-guide > p {
+  color: var(--capnexa-body);
+  line-height: 1.65;
+}
+@media (prefers-color-scheme: dark) {
+  .portal-shell .footer-inner .text-button {
+    color: var(--capnexa-brand-50);
+  }
+  .portal-shell .footer-inner .text-button:hover {
+    color: var(--capnexa-brand-700);
+  }
+}
+.portal-shell #portal-main [data-pointer-return]:focus {
+  outline: none;
+  box-shadow: none;
+}
+.portal-shell #portal-main tbody tr:has([data-pointer-return]:focus) {
+  background: var(--capnexa-brand-50);
+}

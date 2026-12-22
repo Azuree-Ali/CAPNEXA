@@ -1,5 +1,6 @@
+import { RecordLink as Link } from "@/components/layout/RecordLink";
 import { useOverview } from "../hooks/overview";
-import { Link } from "react-router-dom";
+
 import { useId, type CSSProperties, type ReactNode } from "react";
 import { dashboardContent as copy } from "../content/dashboard.content";
 

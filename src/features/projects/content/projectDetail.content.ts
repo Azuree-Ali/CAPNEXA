@@ -1,6 +1,7 @@
 export interface ProjectDetailContent {
   title: string;
   back: string;
+  files: string;
   notFound: string;
   members: string;
   supervisor: string;
@@ -13,6 +14,7 @@ export interface ProjectDetailContent {
 export const projectDetailContent: ProjectDetailContent = {
   title: "Project details",
   back: "All projects",
+  files: "Back to submissions",
   notFound: "Project not found in assigned projects.",
   members: "Team members",
   supervisor: "Assigned supervisor",

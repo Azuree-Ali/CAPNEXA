@@ -77,8 +77,8 @@ export const workspaceHelp: WorkspaceHelpContent = {
     submissions: {
       title: "Inspect a submission",
       steps: [
-        "Filter records by review status or search by project title.",
-        "Expand a submission to check its version and date.",
+        "Find a team, document or supervisor. Choose a review status to narrow the list.",
+        "Each document appears once. Open its title to compare earlier uploads and review decisions.",
         "Open Review history where available to read previous feedback. This view is read-only.",
       ],
     },

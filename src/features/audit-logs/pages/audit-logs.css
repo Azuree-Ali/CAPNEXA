@@ -462,3 +462,8 @@
     transition: none;
   }
 }
+.audit-hint {
+  font-size: 0.9rem;
+  color: var(--capnexa-body);
+  margin: 0 0 14px;
+}

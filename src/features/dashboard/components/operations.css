@@ -83,10 +83,7 @@
 .connected-workspace .operation-table tbody tr:focus-within {
   background: var(--capnexa-brand-50);
 }
-.connected-workspace .operation-table th:focus-within {
-  outline: 2px solid var(--capnexa-brand-600);
-  outline-offset: -2px;
-}
+
 .connected-workspace .operation-tools label:focus-within {
   border-color: var(--capnexa-brand-600);
   box-shadow: var(--polish-ring);

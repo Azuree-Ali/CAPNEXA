@@ -1,4 +1,6 @@
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useRecordReturn } from "@/components/layout/useRecordReturn";
+import { RecordLink as Link } from "@/components/layout/RecordLink";
+import { useParams, useSearchParams } from "react-router-dom";
 import { WorkspaceHeading } from "@/components/layout/WorkspaceHeading";
 import { connected } from "@/lib/api/api-client";
 import { projectDetailContent as c } from "../content/projectDetail.content";
@@ -6,6 +8,7 @@ import { projectsContent as common } from "../content/projects.content";
 import { useAssigned, supervisorName, reviewed } from "../hooks/useAssigned";
 import { validId } from "../schemas/projects.schema";
 export function ProjectDetailPage() {
+  const { origin } = useRecordReturn();
   const { projectId = "" } = useParams();
   const id = /^[1-9][0-9]*$/.test(projectId) ? Number(projectId) : 0;
   const [params] = useSearchParams();
@@ -16,7 +19,10 @@ export function ProjectDetailPage() {
       <WorkspaceHeading
         title={p?.title ?? c.title}
         description={p?.description ?? ""}
-        parent={{ label: c.back, route: "/admin/projects" + (params.size ? "?" + params : "") }}
+        parent={{
+          label: origin?.startsWith("/admin/submissions") ? c.files : c.back,
+          route: "/admin/projects" + (params.size ? "?" + params : ""),
+        }}
         preview={!connected}
       />
       {error ? (
